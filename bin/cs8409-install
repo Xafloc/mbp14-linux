@@ -1,0 +1,35 @@
+#!/bin/bash
+# Install (or remove) the cs8409 speaker driver built and verified by bin/cs8409-build.
+#
+#   sudo bin/cs8409-install              # install for the running kernel, then reboot
+#   sudo bin/cs8409-install --uninstall  # remove it; the in-tree driver (silent speakers) returns
+set -euo pipefail
+
+UNAME=$(uname -r)
+DEST=/lib/modules/$UNAME/updates/codecs/cirrus/snd-hda-codec-cs8409.ko
+MODPROBE=/etc/modprobe.d/mbp14-cs8409.conf
+
+die() { echo "cs8409-install: $*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || die "run with sudo"
+
+if [[ ${1:-} == --uninstall ]]; then
+  rm -f "$DEST" "$MODPROBE"
+  depmod -a "$UNAME"
+  echo "Removed. Reboot to go back to the in-tree driver."
+  exit 0
+fi
+
+user=${SUDO_USER:-}
+[[ -n $user && $user != root ]] || die "run with sudo from your own account"
+home=$(getent passwd "$user" | cut -d: -f6)
+KO=${XDG_CACHE_HOME:-$home/.cache}/mbp14-linux/cs8409/out/$UNAME/snd-hda-codec-cs8409.ko
+[[ -f $KO ]] || die "no verified build for $UNAME; run bin/cs8409-build first (as $user)"
+[[ $(modinfo -F vermagic "$KO" | cut -d' ' -f1) == "$UNAME" ]] || die "$KO was not built for $UNAME"
+
+install -D -m 644 -o root -g root "$KO" "$DEST"
+# The codec state goes bad after the default 10 s of idle power saving (driver README, #209, #217).
+printf '%s\n' "# MacBookPro14,1 cs8409 speakers (mbp14-linux): runtime power saving breaks the codec." \
+  "options snd_hda_intel power_save=0 power_save_controller=N" > "$MODPROBE"
+depmod -a "$UNAME"
+echo "Installed $DEST"
+echo "Now: check the WirePlumber rule is in place (README), then reboot."
