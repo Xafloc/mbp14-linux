@@ -8,7 +8,7 @@ on the MacBookPro14,1.
 | Path | What it does |
 |---|---|
 | `quirks/local-overrides.quirks` | libinput quirks for the `applespi` keyboard and touchpad, tuned for palm rejection |
-| `bin/fixwifi` | Reloads the `brcmfmac` driver when the BCM4350 wifi fails to come up after a restart |
+| `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
