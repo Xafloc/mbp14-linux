@@ -23,8 +23,9 @@ last checked 2026-11-28
 ### Session 3 — 2026-11-28 — palm filter stage C (live daemon)
 - Built: `palmfilter/rewrite.py` (frame rewriter: hides palms, re-shows edge touches that move inward with full state, recomputes BTN_TOUCH/BTN_TOOL_* and ABS_X/Y), `palmfilter/daemon.py` + `bin/palmd` (grab, uinput clone with the touchpad's name/IDs, `--dry-run`, `--duration`, SYN_DROPPED resync, clean release on exit).
 - Tests: 36, including every recording rewritten and checked as a valid MT stream, and the daemon loop run against a fake evdev fed from recordings.
-- State: on `dev`, not yet tried on the real touchpad.
-- Next: owner runs `--dry-run`, then `--duration 60 -v`; check `libinput list-devices` shows the clone as an internal touchpad (DWT needs that). Then stage D (#6).
+- Live: owner ran `--dry-run`, then 60 s and 120 s filtering runs. Felt normal; every palm verdict started at a side edge or the top strip, every finger mid-pad; two-finger scrolls intact; clean release.
+- Found for stage D (#6): the clone has no `ID_INPUT_TOUCHPAD_INTEGRATION` (real one is `internal`), so libinput DWT likely won't pair; needs a udev rule. Hyprland lists the real touchpad (`apple-spi-touchpad`, silent while grabbed) and the clone (`apple-spi-touchpad-1`); `omarchy-hw-touchpad` picks the first, so Omarchy's touchpad toggle would disable the wrong one. Hyprland touchpad settings are global, so they reach the clone.
+- Watch: a finger clicking at the far right edge is hidden (the click passes); top-edge touches are dropped.
 
 ### Session 2 — 2026-11-28 — palm filter stage A
 - Shipped: `palmfilter/` (recording parser, slot tracker, edge + size rules), `tools/replay.py`, 13 tests in `npm test` (gate + CI). Issues #3–#6 filed under milestone "Palm rejection".
