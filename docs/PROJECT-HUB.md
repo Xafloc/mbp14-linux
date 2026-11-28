@@ -20,6 +20,12 @@ last checked 2026-11-28
 
 ## Session Handoff
 
+### Session 3 — 2026-11-28 — palm filter stage C (live daemon)
+- Built: `palmfilter/rewrite.py` (frame rewriter: hides palms, re-shows edge touches that move inward with full state, recomputes BTN_TOUCH/BTN_TOOL_* and ABS_X/Y), `palmfilter/daemon.py` + `bin/palmd` (grab, uinput clone with the touchpad's name/IDs, `--dry-run`, `--duration`, SYN_DROPPED resync, clean release on exit).
+- Tests: 36, including every recording rewritten and checked as a valid MT stream, and the daemon loop run against a fake evdev fed from recordings.
+- State: on `dev`, not yet tried on the real touchpad.
+- Next: owner runs `--dry-run`, then `--duration 60 -v`; check `libinput list-devices` shows the clone as an internal touchpad (DWT needs that). Then stage D (#6).
+
 ### Session 2 — 2026-11-28 — palm filter stage A
 - Shipped: `palmfilter/` (recording parser, slot tracker, edge + size rules), `tools/replay.py`, 13 tests in `npm test` (gate + CI). Issues #3–#6 filed under milestone "Palm rejection".
 - Results: 6/7 palms, 0/36 fingers dropped, 0 leaked frames. Found and fixed: a new contact must inherit its slot's last values (the kernel doesn't resend unchanged X).

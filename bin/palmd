@@ -1,0 +1,5 @@
+#!/bin/bash
+# Run the userspace palm filter. See palmfilter/daemon.py, or run with --help.
+# -I: as root, ignore the caller's PYTHONPATH and user site-packages.
+here=$(dirname "$(readlink -f "$0")")
+exec python3 -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from palmfilter.daemon import main; sys.exit(main(sys.argv[1:]))' "$here/.." "$@"
