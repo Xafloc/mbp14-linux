@@ -8,9 +8,15 @@ last checked 2026-11-28
 
 - **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, a wifi recovery script, touchpad analysis tools.
 - **Health:** `npm run release-gate` GREEN (syntax, quirks, tracker freshness; ShellCheck runs with `--full` and in CI). CI: `.github/workflows/ci.yml`, job `Checks`.
-- **Now:** palm rejection step 2. Stage A (offline filter, `palmfilter/`) done; stage B needs touchpad+keyboard recordings (#4). See `docs/PRIORITY-ROADMAP.md`.
+- **Now:** palm rejection step 2 done: `palmd.service` runs at boot. Next is daily use, then step 3 (trained classifier). See `docs/PRIORITY-ROADMAP.md`.
 
 ## Key Decisions Log
+
+### DEC-003: Run the palm filter as a root service from a root-owned copy
+**2026-11-28** · `bin/palmd-install` copies the code to `/usr/local/lib/mbp14-linux` and runs it from a sandboxed systemd unit. · A root service must not execute files an unprivileged account can edit; reading `/dev/input` and creating a uinput device need root. · Active. Re-run the installer after changing `palmfilter/`.
+
+### DEC-004: Follow Omarchy's touchpad toggle through its state file
+**2026-11-28** · `palmd --mute-file` silences the clone while Omarchy's toggle file exists. · The toggle disables the first touchpad Hyprland lists, which is the grabbed real one; reading its file keeps the toggle working with or without palmd, without patching Omarchy. · Active.
 
 ### DEC-001: Adopt govkit with a dev → main flow
 **2026-11-28** · Scaffolded every govkit guardrail; new work lands on `dev`, `main` changes only by PR. · The owner wants the full guardrail set here. · Active. A minimal `package.json` carries govkit's scripts; the release gate and CI run shell/python/node syntax checks and ShellCheck; changes to `bin/` or `quirks/` must update `README.md` (doc-sync gate).
@@ -19,6 +25,11 @@ last checked 2026-11-28
 **2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Active; unverified against a real failure.
 
 ## Session Handoff
+
+### Session 4 — 2026-11-28 — palm filter stage D (service)
+- Shipped: `bin/palmd-install`, `system/palmd.service` (sandboxed, restart on failure), `system/90-palmfilter.rules` (clone tagged internal), `--mute-file` for Omarchy's toggle. 37 tests.
+- Verified installed: service active and enabled; clone `event12` has `ID_INPUT_TOUCHPAD_INTEGRATION=internal`; Omarchy toggle off/on muted and restored the clone (journal).
+- Next: daily use; then step 3.
 
 ### Session 3 — 2026-11-28 — palm filter stage C (live daemon)
 - Built: `palmfilter/rewrite.py` (frame rewriter: hides palms, re-shows edge touches that move inward with full state, recomputes BTN_TOUCH/BTN_TOOL_* and ABS_X/Y), `palmfilter/daemon.py` + `bin/palmd` (grab, uinput clone with the touchpad's name/IDs, `--dry-run`, `--duration`, SYN_DROPPED resync, clean release on exit).
