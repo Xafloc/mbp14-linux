@@ -13,7 +13,7 @@ from palmfilter.filter import FINGER, PALM, PENDING, Config, Geometry, PalmFilte
 from palmfilter.recording import AbsInfo, Device, load, parse  # noqa: E402
 from palmfilter.replay import replay  # noqa: E402
 
-GEO = Geometry(x_min=-6243, x_max=6749, x_res=96)  # this touchpad: edge zone is 768 units
+GEO = Geometry(x_min=-6243, x_max=6749, x_res=96, y_min=-170, y_res=94)  # this touchpad
 MS = 1000
 
 
@@ -70,6 +70,20 @@ class FilterRules(unittest.TestCase):
         states = run([(0, down(1, -6200, 4000)), (50, move(x=-5000))])
         self.assertEqual(states[0][1], PENDING)
         self.assertEqual(states[1][1], FINGER)
+
+    def test_thumb_brush_at_the_top_edge_is_held_and_dropped(self):
+        states = run([(0, down(1, 3000, 0)), (250, move(x=3010))])
+        self.assertEqual(states[0][1], PENDING)
+        self.assertEqual(states[1][1], PALM)
+
+    def test_finger_dragging_down_from_the_top_edge_is_a_finger(self):
+        y = [abs_(ABS_MT_SLOT, 0), abs_(ABS_MT_POSITION_Y, 1500)]
+        states = run([(0, down(1, 3000, 0)), (60, y)])
+        self.assertEqual(states[1][1], FINGER)
+
+    def test_top_zone_can_be_turned_off(self):
+        states = run([(0, down(1, 3000, 0))], Config(top_mm=0))
+        self.assertEqual(states[0][1], FINGER)
 
     def test_size_over_threshold_is_palm_and_stays_palm(self):
         states = run([(0, down(1, 1000, 4000)), (10, move(major=900)), (20, move(major=300))])
@@ -155,6 +169,14 @@ class Recordings(unittest.TestCase):
         results = self.score("2026-11-28-finger.yml")
         self.assertEqual(len(results), 36)
         self.assertEqual([r for r in results if r.verdict == PALM], [])
+
+    def test_typing_brushes_are_dropped(self):
+        # Touchpad-only recording of normal typing: everything but one deliberate
+        # pointer move (and one border case) should be dropped.
+        results = self.score("2026-11-28-typing-mixed.yml")
+        forwarded = [r for r in results if r.verdict != PALM]
+        self.assertEqual(len(results), 87)
+        self.assertLessEqual(len(forwarded), 2)
 
     def test_palms_are_caught_without_leaking(self):
         results = self.score("2026-11-28-palm.yml")

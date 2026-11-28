@@ -68,8 +68,8 @@ libinput ignores it (the real size is 135x83 mm).
 ## Recording your own data
 
 ```sh
-sudo timeout 20 libinput record -o palm.yml /dev/input/eventN    # palms only
-sudo timeout 20 libinput record -o finger.yml /dev/input/eventN  # fingers only
+sudo timeout -s INT 20 libinput record -o palm.yml /dev/input/eventN    # palms only
+sudo timeout -s INT 20 libinput record -o finger.yml /dev/input/eventN  # fingers only
 tools/touch-stats.py palm.yml finger.yml
 ```
 
@@ -87,6 +87,9 @@ npm test
 ```
 
 A recording's label comes from its filename (`palm` or `finger`). On the 2026-11-28 recordings,
-the baseline rules (8 mm edge zone with a 200 ms grace period, size above 800) catch 6 of 7 palms,
-drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is a small
-mid-pad touch at the start of the palm recording that looks like a finger.
+the rules (8 mm side zones and a 5 mm top zone with a 200 ms grace period, size above 800) catch
+6 of 7 palms, drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is
+a small mid-pad touch at the start of the palm recording that looks like a finger.
+
+In a minute of normal typing (`typing-mixed`, touchpad only) they drop 85 of 87 touches. The top
+zone is what catches the right thumb brushing the pad on the space bar: without it, 13 got through.
