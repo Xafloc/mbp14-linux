@@ -10,6 +10,9 @@ on the MacBookPro14,1.
 | `quirks/local-overrides.quirks` | libinput quirks for the `applespi` keyboard and touchpad, tuned for palm rejection |
 | `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
+| `palmfilter/` | Userspace palm filter (roadmap step 2): recording parser, slot tracker, palm rules |
+| `tools/replay.py` | Scores the palm filter against labeled recordings (`palm`/`finger` in the filename) |
+| `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
 | `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
@@ -71,3 +74,19 @@ tools/touch-stats.py palm.yml finger.yml
 ```
 
 Find `eventN` with `libinput list-devices` (look for "Apple SPI Touchpad").
+
+## Palm filter (in progress)
+
+`palmfilter/` is the userspace filter from roadmap step 2. Stage A works offline only: it
+replays recordings and reports what it would have dropped. The live daemon comes later.
+
+```sh
+tools/replay.py recordings/*.yml       # per-touch verdicts and a summary
+tools/replay.py -q --size 700 recordings/*.yml   # try a different threshold
+npm test
+```
+
+A recording's label comes from its filename (`palm` or `finger`). On the 2026-11-28 recordings,
+the baseline rules (8 mm edge zone with a 200 ms grace period, size above 800) catch 6 of 7 palms,
+drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is a small
+mid-pad touch at the start of the palm recording that looks like a finger.

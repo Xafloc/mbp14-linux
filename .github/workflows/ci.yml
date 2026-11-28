@@ -19,5 +19,6 @@ jobs:
           node-version: 22
       - run: npm run check:syntax
       - run: npm run check:quirks
+      - run: npm test
       - run: npm run docs:sync-check
       - run: npm run check:shell   # shellcheck is preinstalled on ubuntu-latest
