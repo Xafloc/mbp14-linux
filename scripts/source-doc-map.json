@@ -2,18 +2,41 @@
   "_comment": "Code → doc pairs for govkit-docsync. severity 'gate' fails a PR to main if the mapped doc isn't updated in the same PR; 'warn' only comments. Globs: ** = any path, * = any non-slash run.",
   "mappings": [
     {
-      "source": ["quirks/**"],
-      "docs": ["README.md"],
+      "source": [
+        "quirks/**"
+      ],
+      "docs": [
+        "README.md"
+      ],
       "severity": "gate"
     },
     {
-      "source": ["bin/**"],
-      "docs": ["README.md"],
+      "source": [
+        "bin/**"
+      ],
+      "docs": [
+        "README.md"
+      ],
       "severity": "gate"
     },
     {
-      "source": ["tools/**", "recordings/**"],
-      "docs": ["README.md", "docs/PRIORITY-ROADMAP.md"],
+      "source": [
+        "palmfilter/**"
+      ],
+      "docs": [
+        "docs/PRIORITY-ROADMAP.md"
+      ],
+      "severity": "warn"
+    },
+    {
+      "source": [
+        "tools/**",
+        "recordings/**"
+      ],
+      "docs": [
+        "README.md",
+        "docs/PRIORITY-ROADMAP.md"
+      ],
       "severity": "warn"
     }
   ]

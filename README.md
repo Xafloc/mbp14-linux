@@ -10,6 +10,9 @@ on the MacBookPro14,1.
 | `quirks/local-overrides.quirks` | libinput quirks for the `applespi` keyboard and touchpad, tuned for palm rejection |
 | `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
+| `palmfilter/` | Userspace palm filter (roadmap step 2): recording parser, slot tracker, palm rules |
+| `tools/replay.py` | Scores the palm filter against labeled recordings (`palm`/`finger` in the filename) |
+| `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
 | `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
@@ -65,9 +68,36 @@ libinput ignores it (the real size is 135x83 mm).
 ## Recording your own data
 
 ```sh
-sudo timeout 20 libinput record -o palm.yml /dev/input/eventN    # palms only
-sudo timeout 20 libinput record -o finger.yml /dev/input/eventN  # fingers only
+sudo timeout -s INT 20 libinput record -o palm.yml /dev/input/eventN    # palms only
+sudo timeout -s INT 20 libinput record -o finger.yml /dev/input/eventN  # fingers only
 tools/touch-stats.py palm.yml finger.yml
 ```
 
 Find `eventN` with `libinput list-devices` (look for "Apple SPI Touchpad").
+
+## Palm filter (in progress)
+
+`palmfilter/` is the userspace filter from roadmap step 2. Stage A works offline only: it
+replays recordings and reports what it would have dropped. The live daemon comes later.
+
+```sh
+tools/replay.py recordings/*.yml       # per-touch verdicts and a summary
+tools/replay.py -q --size 700 recordings/*.yml   # try a different threshold
+npm test
+```
+
+A recording's label comes from its filename (`palm` or `finger`). On the 2026-11-28 recordings,
+the rules (8 mm side zones and a 5 mm top zone with a 200 ms grace period, size above 800) catch
+6 of 7 palms, drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is
+a small mid-pad touch at the start of the palm recording that looks like a finger.
+
+In a minute of normal typing (`typing-mixed`, touchpad only) they drop 85 of 87 touches. The top
+zone is what catches the right thumb brushing the pad on the space bar: without it, 13 got through.
+
+`typing-kbd` records the touchpad and both keyboard nodes while typing with pointer use in
+between. The filter forwards 22 of 85 touches, all deliberate moves; every brush started at an
+edge. Brushes mostly land 0–160 ms after a keypress and deliberate touches 171 ms or later, but
+since the zones already catch every brush, a keypress rule isn't added until mid-pad brushes show up.
+
+Record several devices with `timeout -s INT`: libinput record writes every device after the first
+only on a clean exit, and plain `timeout` (SIGTERM) loses them.

@@ -7,7 +7,7 @@ last checked 2026-11-28
 ## Current Priority Tiers
 
 - **Tier 1 — now:**
-  - Palm rejection step 2: userspace palm filter (below).
+  - Palm rejection step 2: userspace palm filter (below). Stage A done (#3); stage B needs new recordings (#4).
   - Confirm step 1's quirks hold up in daily use; record more data (thumbs, firm presses, typing sessions) to check the threshold.
 - **Tier 2 — next:**
   - Palm rejection step 3: trained classifier, then upstreaming.
@@ -22,7 +22,11 @@ Edge palm detection enabled (`ModelAppleTouchpad=0` overrides the stock applespi
 Next: confirm it holds up in daily use, and record more data (thumbs, firm presses,
 typing sessions) to check the threshold.
 
-### 2. Userspace palm filter (next)
+### 2. Userspace palm filter (in progress)
+Issues #3–#6 (milestone "Palm rejection"). Stage A (offline replay harness and baseline
+filter, #3) done 2026-11-28: 6/7 palms caught, 0/36 fingers dropped. Next: B (record touchpad
+and keyboard together, #4), then C (live daemon, #5) and D (systemd service, #6).
+
 A daemon that grabs the real touchpad (`EVIOCGRAB`) and re-emits filtered events
 through a `uinput` clone, so the compositor only sees the clone.
 
@@ -50,3 +54,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 | Date | Session | Changes |
 |------|---------|---------|
 | 2026-11-28 | 1 | Roadmap scaffolded by govkit; palm-rejection plan moved in from `docs/ROADMAP.md`. |
+| 2026-11-28 | 1 | Step 2 split into issues #3–#6; stage A (offline filter) done. |

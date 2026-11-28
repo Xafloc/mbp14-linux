@@ -152,6 +152,8 @@
         "bin/",
         "quirks/",
         "tools/",
+        "palmfilter/",
+        "tests/",
         "scripts/",
         "package.json",
         ".github/"
