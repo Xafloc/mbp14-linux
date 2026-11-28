@@ -1,0 +1,10 @@
+{
+  "junitPath": "test-results/junit.xml",
+  "reportPath": "test-results/release-gate-report.md",
+  "checks": [
+    { "label": "Syntax (bash, python, node)", "ciJob": "Checks", "cmd": "npm run check:syntax" },
+    { "label": "Quirks file parses", "ciJob": "Checks", "cmd": "npm run check:quirks" },
+    { "label": "Tracker freshness", "ciJob": "Checks", "cmd": "npm run docs:sync-check" },
+    { "label": "ShellCheck", "ciJob": "Checks", "cmd": "npm run check:shell", "full": true }
+  ]
+}

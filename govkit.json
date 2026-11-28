@@ -1,0 +1,192 @@
+{
+  "$comment": "govkit guardrail manifest. Written by /govkit-init, read by /govkit-doctor and /govkit config. This file is the DECLARED state; the doctor compares it against what is actually on disk and reports the difference. A guardrail you deliberately do not want is recorded here with enabled:false and a reason — so a missing guardrail is always either a recorded decision or a finding, never an accident.",
+  "govkitVersion": "0.13.2",
+  "project": {
+    "name": "mbp14-linux",
+    "deployTarget": "your host",
+    "$comment": "The values /govkit-init rendered into the CLAUDE.md block. /govkit-init --upgrade renders the current block with them, so its diff shows template changes rather than your project's name."
+  },
+  "files": {
+    "$comment": "Written by /govkit-init and /govkit-init --upgrade, never by hand: for each file govkit owns, the release that wrote it and the sha256 of what it wrote (LF line endings). A file whose hash no longer matches was edited locally, and the upgrade will not replace it without an explicit yes.",
+    "scripts/docs-sync-check.mjs": {
+      "version": "0.13.2",
+      "sha256": "974bc695f1cd6f83c701d464d1ccc526743fedb47803adf13887a6017aa8aefd"
+    },
+    "scripts/govkit-docsync.mjs": {
+      "version": "0.13.2",
+      "sha256": "a3b82f2d1abf1533cc2883900ea2adc6de898b3897e272e538bb21438f7bf43c"
+    },
+    ".github/workflows/govkit-docsync.yml": {
+      "version": "0.13.2",
+      "sha256": "d7ca88b25121cb55e96ba25ba1ae526efd607b3db20c5a0ae182ae5a46adac8a"
+    },
+    "scripts/govkit-doctor.mjs": {
+      "version": "0.13.2",
+      "sha256": "c177c01e9638c6656a31e270019de9ef176d7a80012d58e7113b303be96fa21b"
+    },
+    "scripts/release-version.mjs": {
+      "version": "0.13.2",
+      "sha256": "141bedebf0a2b4a33e7c9d6dac32e488694dd14be427c1182e525a3bd80e3dac"
+    },
+    ".githooks/pre-push": {
+      "version": "0.13.2",
+      "sha256": "cff9f96c7973b453b68557f8591a7524a9ef6d4ed0c4c43b59eda5999f22cbb6"
+    },
+    ".githooks/install-hooks.sh": {
+      "version": "0.13.2",
+      "sha256": "805082669618d992e8e6cdb23fac7864a34a78d0239f16cc0ce70a3f6ea62f86"
+    }
+  },
+  "upstreams": {
+    "$comment": "Where this project's guardrails come from. Dependencies run ONE WAY: release-gate-kit <- govkit <- house layer <- this project. Nothing upstream references a consumer. Fix a guardrail in the repo that owns it, never in the local copy — a local patch forks it silently and the fix never reaches the other projects.",
+    "release-gate-kit": {
+      "url": "https://github.com/techsilon-oss/release-gate-kit",
+      "owns": "The local CI-fallback release gate, standalone. Usable with zero governance buy-in — which is why it is its own repo.",
+      "vendoredHere": "scripts/release-gate.ts"
+    },
+    "govkit": {
+      "url": "https://github.com/techsilon-oss/govkit",
+      "owns": "The transferable guardrail spine: /govkit-init, /govkit-session, /govkit-doctor, the pre-push hook, the doc-sync runners, the tracker convention."
+    },
+    "house-layer": {
+      "url": "(private, if your org has one)",
+      "owns": "Org-specific delta: stack runbooks, the user CLAUDE.md profile, adoption cheatsheets. Consumes govkit; never competes with it."
+    }
+  },
+  "guardrails": {
+    "trackers": {
+      "enabled": true,
+      "description": "CLAUDE.md + docs/PROJECT-HUB.md + docs/PRIORITY-ROADMAP.md",
+      "expects": [
+        "CLAUDE.md",
+        "docs/PROJECT-HUB.md",
+        "docs/PRIORITY-ROADMAP.md"
+      ]
+    },
+    "release-gate": {
+      "enabled": true,
+      "description": "Local CI-fallback gate for when Actions minutes run out",
+      "expects": [
+        "scripts/release-gate.ts",
+        "release-gate.config.json"
+      ],
+      "expectsScripts": [
+        "release-gate"
+      ],
+      "vendoredFrom": "techsilon-oss/release-gate-kit",
+      "vendoredVersion": "0.1.0",
+      "$comment": "The gate is NOT owned by govkit — release-gate-kit is canonical. govkit vendors a copy so init works offline, and records the upstream version here. The doctor compares this version, NOT the file bytes: every project runs its own formatter, so a byte comparison would report drift on every repo that uses Prettier and be ignored within a week."
+    },
+    "ci": {
+      "enabled": true,
+      "description": "CI running the same checks as the release gate",
+      "expects": [
+        ".github/workflows/ci.yml"
+      ]
+    },
+    "pre-push-hook": {
+      "enabled": true,
+      "description": "Blocks direct pushes to the release branch. On a private repo under a free plan this is the ONLY enforcement — GitHub saves a protection rule there but does not enforce it.",
+      "expects": [
+        ".githooks/pre-push",
+        ".gitattributes"
+      ],
+      "expectsScripts": [
+        "prepare"
+      ]
+    },
+    "doc-sync": {
+      "enabled": true,
+      "description": "Per-PR watchdog: code changed without its mapped doc",
+      "expects": [
+        "scripts/govkit-docsync.mjs",
+        "scripts/source-doc-map.json",
+        ".github/workflows/govkit-docsync.yml"
+      ],
+      "expectsScripts": [
+        "docsync:audit",
+        "docsync:gate"
+      ]
+    },
+    "supabase-account": {
+      "enabled": false,
+      "description": "Binds Supabase CLI commands to THIS repo's account. Only meaningful in a project that uses Supabase — skip it elsewhere with a recorded reason.",
+      "expects": [
+        "scripts/supabase.mjs",
+        "supabase/projects.json"
+      ],
+      "expectsScripts": [
+        "supabase",
+        "supabase:whoami"
+      ],
+      "$comment": "`supabase login` stores ONE access token per machine. On a machine with several Supabase accounts, whichever was logged into last wins and nothing says which — the failure mode is not an error message, it is a migration applied to the wrong company's database. The wrapper takes a per-repo token from the gitignored .env (the CLI honours it over the global login) and refuses to run unless that token can see the project refs in supabase/projects.json. projects.json is committed deliberately: refs are not secrets, they appear in every API URL the browser sends, and having them in the repo is what lets the wrapper know which account it SHOULD be.",
+      "skippedReason": "project does not use Supabase"
+    },
+    "versioning": {
+      "enabled": true,
+      "description": "One version per release, a v<version> tag on the release branch for each, drift reported",
+      "expects": [
+        "scripts/release-version.mjs"
+      ],
+      "expectsScripts": [
+        "release:status",
+        "release:bump",
+        "release:tag"
+      ],
+      "$comment": "The version names a RELEASE: bumped once, as the last commit of each working->release PR, and tagged on the release branch after the merge. A per-build identifier in the UI is the commit SHA, never `git rev-list --count` - hosts that build from a shallow clone (Vercel does) count the commits inside the clone, so the number differs per branch and means nothing. How the SHA reaches the UI is stack-specific and belongs in the project or the house layer's stack runbook."
+    },
+    "docs-sync-check": {
+      "enabled": true,
+      "description": "Per-session: bootstrap-doc freshness + git/gh ground truth",
+      "expects": [
+        "scripts/docs-sync-check.mjs"
+      ],
+      "expectsScripts": [
+        "docs:sync-check"
+      ],
+      "bootstrapDocs": [
+        "docs/PROJECT-HUB.md",
+        "docs/PRIORITY-ROADMAP.md"
+      ],
+      "watchedPaths": [
+        "bin/",
+        "quirks/",
+        "tools/",
+        "scripts/",
+        "package.json",
+        ".github/"
+      ],
+      "sessionHook": true,
+      "$comment": "sessionHook: the plugin's Claude Code hook reminds a session to update the trackers before it ends, when the working branch gained code and no tracker changed; false turns it off for this repo. watchedPaths deliberately excludes docs/ — updating one doc must not mark every other doc stale, or the check cries wolf and gets ignored."
+    },
+    "tracker": {
+      "enabled": true,
+      "description": "Work tracked in GitHub Issues: labels, themed milestones, a pinned decision register, a closing format. Opt-in.",
+      "issues": {
+        "register": 1,
+        "launchEvent": null,
+        "categories": [
+          "now",
+          "next",
+          "later",
+          "triage"
+        ],
+        "areaLabels": [
+          "touchpad",
+          "wifi",
+          "keyboard",
+          "power"
+        ],
+        "labelAliases": {
+          "docs": "documentation"
+        }
+      },
+      "$comment": "enabled: null means not decided yet: the doctor shows a notice, never a failure. /govkit-init (or /govkit-init tracker) asks, and records true, or false with a skippedReason. categories are the launch-category label names (exactly one per open issue); a launched product might use now/next/later/triage. register is the decision register's issue number, written by tracker.mjs record-register. labelAliases (written by tracker.mjs record-aliases) maps a tracker type label to the name the repo already uses for it, e.g. {\"docs\": \"documentation\"}."
+    }
+  },
+  "branches": {
+    "working": "dev",
+    "release": "main",
+    "$comment": "The pre-push hook protects `release`. Merge strategy follows branch shape: a long-lived working->release pair takes MERGE COMMITS, never squash — squashing writes a new SHA with no ancestry link, so the release branch stops containing the working branch and every later PR replays already-merged commits."
+  }
+}

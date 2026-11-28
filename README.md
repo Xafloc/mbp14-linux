@@ -11,7 +11,8 @@ on the MacBookPro14,1.
 | `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
-| `docs/ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
+| `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
+| `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
 
 ## Install
 

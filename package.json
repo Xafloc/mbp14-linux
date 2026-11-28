@@ -1,0 +1,28 @@
+{
+  "name": "mbp14-linux",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Linux tuning for a MacBookPro14,1",
+  "license": "UNLICENSED",
+  "scripts": {
+    "check:syntax": "bash -n bin/fixwifi .githooks/pre-push .githooks/install-hooks.sh && python3 -m py_compile tools/touch-stats.py && for f in scripts/*.mjs; do node --check \"$f\" || exit 1; done",
+    "check:shell": "shellcheck bin/fixwifi .githooks/pre-push .githooks/install-hooks.sh",
+    "check:quirks": "grep -q \"^\\[\" quirks/local-overrides.quirks",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
+    "release-gate": "tsx scripts/release-gate.ts",
+    "release-gate:full": "tsx scripts/release-gate.ts --full",
+    "docs:sync-check": "node scripts/docs-sync-check.mjs",
+    "docs:sync-check:ci": "node scripts/docs-sync-check.mjs --ci",
+    "docsync:audit": "node scripts/govkit-docsync.mjs audit --warn",
+    "docsync:gate": "node scripts/govkit-docsync.mjs audit --gate",
+    "docsync:report": "node scripts/govkit-docsync.mjs report",
+    "release:status": "node scripts/release-version.mjs status",
+    "release:bump": "node scripts/release-version.mjs bump",
+    "release:tag": "node scripts/release-version.mjs tag",
+    "govkit:doctor": "node scripts/govkit-doctor.mjs",
+    "govkit:config": "node scripts/govkit-doctor.mjs config"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
