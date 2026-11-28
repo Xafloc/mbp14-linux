@@ -26,6 +26,11 @@ last checked 2026-11-28
 
 ## Session Handoff
 
+### Session 5 — 2026-11-28 — speakers (cs8409), heat check
+- Heat: palmd uses ~1% of a core; the warmth is the `performance` power profile (Omarchy default on AC) plus Chrome.
+- Speakers: built and verified the patched cs8409 driver (`bin/cs8409-build`), installed the WirePlumber 4.0-profile rule, volume 20%. Issue #11.
+- Next: owner runs `sudo bin/cs8409-install` and reboots; then check the kernel log for the Apple path, test at low volume, and PR.
+
 ### Session 4 — 2026-11-28 — palm filter stage D (service)
 - Shipped: `bin/palmd-install`, `system/palmd.service` (sandboxed, restart on failure), `system/90-palmfilter.rules` (clone tagged internal), `--mute-file` for Omarchy's toggle. 37 tests.
 - Verified installed: service active and enabled; clone `event12` has `ID_INPUT_TOUCHPAD_INTEGRATION=internal`; Omarchy toggle off/on muted and restored the clone (journal).
