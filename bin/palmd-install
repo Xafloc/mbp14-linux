@@ -1,0 +1,66 @@
+#!/bin/bash
+# Install, update or remove palmd as a systemd service.
+#
+#   sudo bin/palmd-install              # install or update, then (re)start the service
+#   sudo bin/palmd-install --uninstall  # stop it and remove everything it installed
+#
+# The code is copied to a root-owned directory: a service that runs as root must
+# not execute files an unprivileged account can edit.
+set -euo pipefail
+
+PREFIX=/usr/local/lib/mbp14-linux
+UNIT=/etc/systemd/system/palmd.service
+RULE=/etc/udev/rules.d/90-palmfilter.rules
+here=$(dirname "$(readlink -f "$0")")
+repo=$(dirname "$here")
+
+if [[ $EUID -ne 0 ]]; then
+  echo "palmd-install: run with sudo" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --uninstall ]]; then
+  systemctl disable --now palmd.service 2>/dev/null || true
+  rm -f "$UNIT" "$RULE"
+  rm -rf "$PREFIX"
+  systemctl daemon-reload
+  udevadm control --reload
+  echo "palmd removed. The touchpad is back to libinput alone (the quirks still apply)."
+  exit 0
+fi
+
+if ! python3 -c 'import evdev' 2>/dev/null; then
+  echo "palmd-install: python-evdev is missing (sudo pacman -S python-evdev)" >&2
+  exit 1
+fi
+
+# Omarchy's toggle writes its state under the desktop user's home, not root's.
+user=${SUDO_USER:-}
+if [[ -z $user || $user == root ]]; then
+  echo "palmd-install: run it with sudo from your own account, so the touchpad toggle file can be found" >&2
+  exit 1
+fi
+home=$(getent passwd "$user" | cut -d: -f6)
+mute_file="$home/.local/state/omarchy/toggles/hypr/touchpad-disabled-name"
+if [[ $mute_file == *[[:space:]]* ]]; then
+  echo "palmd-install: home directory path contains whitespace; not supported" >&2
+  exit 1
+fi
+
+install -d -m 755 "$PREFIX/bin" "$PREFIX/palmfilter"
+install -m 755 "$repo/bin/palmd" "$PREFIX/bin/palmd"
+install -m 644 "$repo"/palmfilter/*.py "$PREFIX/palmfilter/"
+install -m 644 "$repo/system/90-palmfilter.rules" "$RULE"
+sed "s|@MUTE_FILE@|$mute_file|" "$repo/system/palmd.service" > "$UNIT"
+chmod 644 "$UNIT"
+
+udevadm control --reload
+systemctl daemon-reload
+systemctl enable palmd.service >/dev/null
+# Restart, not start: an update must replace the running copy, and the clone must be
+# re-created so the udev rule applies to it.
+systemctl restart palmd.service
+sleep 1
+systemctl --no-pager --lines=3 status palmd.service || true
+echo
+echo "palmd installed and running. Stop it any time with: sudo systemctl stop palmd"

@@ -14,6 +14,8 @@ on the MacBookPro14,1.
 | `tools/replay.py` | Scores the palm filter against labeled recordings (`palm`/`finger` in the filename) |
 | `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `bin/palmd` | The live palm filter: grabs the touchpad and re-emits filtered events through a virtual clone |
+| `bin/palmd-install` | Installs palmd as a systemd service (or removes it with `--uninstall`) |
+| `system/` | The systemd unit and the udev rule that marks the clone as a built-in touchpad |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
 | `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
@@ -76,12 +78,37 @@ tools/touch-stats.py palm.yml finger.yml
 
 Find `eventN` with `libinput list-devices` (look for "Apple SPI Touchpad").
 
-## Palm filter (in progress)
+## Palm filter
 
 `palmfilter/` is the userspace filter from roadmap step 2. `tools/replay.py` scores it on
 recordings; `bin/palmd` runs it live (needs `python-evdev` and root).
 
-### Running it live
+### Installing it as a service
+
+```sh
+sudo pacman -S python-evdev
+sudo bin/palmd-install                 # install or update, and start it now and at every boot
+systemctl status palmd                 # is it running?
+journalctl -u palmd                    # its log
+sudo systemctl stop palmd              # turn it off until the next boot
+sudo systemctl disable --now palmd     # turn it off for good (still installed)
+sudo bin/palmd-install --uninstall     # remove it completely
+```
+
+The installer copies the code to `/usr/local/lib/mbp14-linux` (root-owned: a root service must not
+run files your account can edit), so re-run it after changing `palmfilter/`. It also installs:
+
+- `/etc/udev/rules.d/90-palmfilter.rules`: tags the clone as a built-in touchpad. Without it the
+  clone has no integration property, and libinput won't pair it with the keyboard for
+  disable-while-typing.
+- `/etc/systemd/system/palmd.service`: restarts palmd if it fails, gives up after 5 failures a
+  minute, and runs it with most of the system locked away (no network, read-only home and system).
+
+Omarchy's touchpad toggle keeps working. It switches off the first touchpad Hyprland lists, which is
+the real one (silent while palmd holds it), and writes a state file; palmd watches that file
+(`--mute-file`) and silences the clone too. If palmd isn't running, the toggle works as before.
+
+### Running it by hand
 
 ```sh
 sudo bin/palmd --dry-run              # watch only: logs each touch's verdict, changes nothing
