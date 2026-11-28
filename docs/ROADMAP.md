@@ -1,7 +1,7 @@
 # Roadmap
 
 ## 1. Tune libinput quirks — done 2026-11-28
-Edge palm detection enabled (removed `ModelAppleTouchpad`), size threshold 1600 → 800.
+Edge palm detection enabled (`ModelAppleTouchpad=0` overrides the stock applespi section), size threshold 1600 → 800.
 Next: confirm it holds up in daily use, and record more data (thumbs, firm presses,
 typing sessions) to check the threshold.
 
@@ -25,5 +25,5 @@ through a `uinput` clone, so the compositor only sees the clone.
   image of the surface rather than parsed contacts (study `applespi`, compare
   `bcm5974` and the Magic Trackpad drivers, and see how macOS talks to it).
   This is a research project and may not pay off.
-- **Upstream.** Contribute the quirks to libinput (`50-system-apple.quirks` has no
-  entry matching `applespi`'s vendor ID) and any driver fixes to the kernel.
+- **Upstream.** Contribute the quirks to libinput (propose dropping `ModelAppleTouchpad`
+  from the stock applespi section, or exempting it from the edge-palm opt-out, with recordings as evidence) and any driver fixes to the kernel.

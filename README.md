@@ -38,11 +38,14 @@ Run `fixwifi`. If that fails, shut down fully and power on again.
 
 ### Palm rejection
 
-`applespi` reports vendor `0x06cb`, so libinput's stock Apple quirks never match. The
-obvious fix, copying them with `ModelAppleTouchpad=1`, makes things worse: in libinput 1.32
-that flag **disables edge palm detection** (`tp_init_palmdetect_edge`, "hurts more than it
-helps on Apple touchpads"). It also inherits `AttrPalmSizeThreshold=1600`, which only 1 of 7
-recorded palm touches ever exceeded.
+libinput ships a section for this touchpad, `[Apple Laptop Touchpad (SPI) applespi driver]`
+in `50-system-apple.quirks`. It sets `ModelAppleTouchpad=1`, and in libinput 1.32 that flag
+**disables edge palm detection** (`tp_init_palmdetect_edge`, "hurts more than it helps on
+Apple touchpads"). It also sets `AttrPalmSizeThreshold=1600`, which only 1 of 7 recorded palm
+touches ever exceeded. The override file switches the flag off with `ModelAppleTouchpad=0`
+(libinput reads the value, so `0` really means off) and lowers the threshold.
+
+Check what applies with `libinput quirks list /dev/input/eventN`.
 
 From the 2026-11-28 recordings (device units, X range -6243..6749, 96 units/mm, 135 mm wide):
 
@@ -55,7 +58,8 @@ Edge detection (outer 8 mm = 768 units) catches 6 of 7 palms and 0 fingers. The 
 threshold is lowered to 800 as a backup for palms in the middle of the pad. libinput
 compares **major or minor** against it, and finger minor reaches 716, so it can't go much lower.
 
-`AttrSizeHint` is dropped: the kernel reports a resolution, so libinput ignores the hint.
+`AttrSizeHint` from the stock section still shows up, but the kernel reports a resolution, so
+libinput ignores it (the real size is 135x83 mm).
 
 ## Recording your own data
 
