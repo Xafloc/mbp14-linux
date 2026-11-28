@@ -24,6 +24,7 @@ class Contact:
     max_major: int = 0
     max_minor: int = 0
     frames: int = 0
+    pos_known: bool = False  # False until the slot has reported a position for this contact
 
 
 class SlotTracker:
@@ -53,6 +54,9 @@ class SlotTracker:
                     prev = self.last.get(self.slot, {})
                     c.x = prev.get(ABS_MT_POSITION_X, 0)
                     c.y = prev.get(ABS_MT_POSITION_Y, 0)
+                    # A slot that never reported a position has nothing to inherit:
+                    # wait for the first X instead of trusting the kernel's initial 0.
+                    c.pos_known = ABS_MT_POSITION_X in prev
                     c.major = c.max_major = prev.get(ABS_MT_TOUCH_MAJOR, 0)
                     c.minor = c.max_minor = prev.get(ABS_MT_TOUCH_MINOR, 0)
                     self.contacts[self.slot] = c
@@ -65,6 +69,7 @@ class SlotTracker:
                 touched.add(self.slot)
                 if code == ABS_MT_POSITION_X:
                     c.x = value
+                    c.pos_known = True
                 elif code == ABS_MT_POSITION_Y:
                     c.y = value
                 elif code == ABS_MT_TOUCH_MAJOR:
@@ -74,7 +79,7 @@ class SlotTracker:
                     c.minor = value
                     c.max_minor = max(c.max_minor, value)
         for c in self.contacts.values():
-            if c.start_x is None and c.slot in touched:
+            if c.start_x is None and c.pos_known:
                 c.start_x, c.start_y = c.x, c.y
             c.frames += 1
         return list(self.contacts.values()), ended

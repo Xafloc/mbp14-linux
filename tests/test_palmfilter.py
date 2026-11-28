@@ -111,6 +111,14 @@ class SlotTracking(unittest.TestCase):
         live, _ = t.update(20, [abs_(ABS_MT_SLOT, 0), abs_(ABS_MT_TRACKING_ID, 2)])
         self.assertEqual(live[0].start_x, -6240)
 
+    def test_contact_without_a_position_waits_for_one(self):
+        # A never-used slot: the first frame has no X, the real one (the edge) comes next.
+        frames = [(0, [abs_(ABS_MT_SLOT, 1), abs_(ABS_MT_TRACKING_ID, 7), abs_(ABS_MT_POSITION_Y, 3300)]),
+                  (7, [abs_(ABS_MT_SLOT, 1), abs_(ABS_MT_POSITION_X, -6239)]),
+                  (250, [abs_(ABS_MT_SLOT, 1), abs_(ABS_MT_POSITION_Y, 3310)])]
+        states = run(frames)
+        self.assertEqual([s[7] for s in states], [PENDING, PENDING, PALM])
+
     def test_ended_contacts_are_reported(self):
         t = SlotTracker()
         t.update(0, down(1, 0, 0))
@@ -177,6 +185,16 @@ class Recordings(unittest.TestCase):
         forwarded = [r for r in results if r.verdict != PALM]
         self.assertEqual(len(results), 87)
         self.assertLessEqual(len(forwarded), 2)
+
+    def test_typing_with_touchpad_use(self):
+        # Touchpad + keyboard: typing with deliberate pointer use in between. Every
+        # forwarded touch was a deliberate move; every brush was at an edge.
+        devs = load(os.path.join(ROOT, "recordings", "2026-11-28-typing-kbd.yml"))
+        self.assertEqual(len(devs), 3)
+        (tp,) = [d for d in devs if ABS_MT_POSITION_X in d.absinfo]
+        forwarded = [r for r in replay(tp) if r.verdict != PALM]
+        self.assertLessEqual(len(forwarded), 22)
+        self.assertTrue(all(GEO.x_min + 768 < r.start_x < GEO.x_max - 768 for r in forwarded))
 
     def test_palms_are_caught_without_leaking(self):
         results = self.score("2026-11-28-palm.yml")

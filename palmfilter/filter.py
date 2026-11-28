@@ -64,6 +64,9 @@ class PalmFilter:
         out = {}
         for c in contacts:
             tid = c.tracking_id
+            if c.start_x is None:
+                out[tid] = PENDING  # position not reported yet: don't guess
+                continue
             st = self.state.get(tid)
             if st is None:
                 st = PENDING if self._in_edge(c.start_x, c.start_y) else FINGER

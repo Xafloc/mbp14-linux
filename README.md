@@ -93,3 +93,11 @@ a small mid-pad touch at the start of the palm recording that looks like a finge
 
 In a minute of normal typing (`typing-mixed`, touchpad only) they drop 85 of 87 touches. The top
 zone is what catches the right thumb brushing the pad on the space bar: without it, 13 got through.
+
+`typing-kbd` records the touchpad and both keyboard nodes while typing with pointer use in
+between. The filter forwards 22 of 85 touches, all deliberate moves; every brush started at an
+edge. Brushes mostly land 0–160 ms after a keypress and deliberate touches 171 ms or later, but
+since the zones already catch every brush, a keypress rule isn't added until mid-pad brushes show up.
+
+Record several devices with `timeout -s INT`: libinput record writes every device after the first
+only on a clean exit, and plain `timeout` (SIGTERM) loses them.

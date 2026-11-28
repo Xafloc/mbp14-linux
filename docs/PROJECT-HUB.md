@@ -24,7 +24,9 @@ last checked 2026-11-28
 - Shipped: `palmfilter/` (recording parser, slot tracker, edge + size rules), `tools/replay.py`, 13 tests in `npm test` (gate + CI). Issues #3–#6 filed under milestone "Palm rejection".
 - Results: 6/7 palms, 0/36 fingers dropped, 0 leaked frames. Found and fixed: a new contact must inherit its slot's last values (the kernel doesn't resend unchanged X).
 - Typing recording (touchpad only: the keyboards were lost because `timeout` sends SIGTERM and libinput record writes extra devices on a clean exit; use `timeout -s INT`). It showed space-bar thumb brushes at the top edge; added a 5 mm top zone: 13 leaked brushes → 1.
-- Next: owner re-records touchpad + keyboard with `timeout -s INT` (#4); then the live daemon (#5), which needs `python-evdev`.
+- Touchpad + keyboard recording (`typing-kbd`; key content checked: only `a`). Found and fixed a leak: a contact on a never-used slot has no position in its first frame; it now stays pending until one arrives. 22/85 forwarded, all deliberate.
+- Keypress timing: brushes 0–160 ms after a key, deliberate touches ≥171 ms. Not added as a rule: zones already catch every brush, and the margin is thin.
+- Next: a recording with palms resting mid-pad (the remaining gap, #4); then the live daemon (#5), which needs `python-evdev`.
 
 ### Session 1 — 2026-11-28 — fixwifi PCIe reset, govkit adopted
 - Shipped: `fixwifi` escalation (merged to `main` as cb38e0b); govkit 0.13.2 scaffolded on `dev`; roadmap moved to `docs/PRIORITY-ROADMAP.md`.
