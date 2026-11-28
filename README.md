@@ -13,6 +13,7 @@ on the MacBookPro14,1.
 | `palmfilter/` | Userspace palm filter (roadmap step 2): recording parser, slot tracker, palm rules |
 | `tools/replay.py` | Scores the palm filter against labeled recordings (`palm`/`finger` in the filename) |
 | `tests/` | Unit and regression tests for the palm filter (`npm test`) |
+| `bin/palmd` | The live palm filter: grabs the touchpad and re-emits filtered events through a virtual clone |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
 | `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
@@ -77,8 +78,24 @@ Find `eventN` with `libinput list-devices` (look for "Apple SPI Touchpad").
 
 ## Palm filter (in progress)
 
-`palmfilter/` is the userspace filter from roadmap step 2. Stage A works offline only: it
-replays recordings and reports what it would have dropped. The live daemon comes later.
+`palmfilter/` is the userspace filter from roadmap step 2. `tools/replay.py` scores it on
+recordings; `bin/palmd` runs it live (needs `python-evdev` and root).
+
+### Running it live
+
+```sh
+sudo bin/palmd --dry-run              # watch only: logs each touch's verdict, changes nothing
+sudo bin/palmd --duration 60 -v       # filter for 60 s, then hand the touchpad back
+sudo bin/palmd                        # filter until Ctrl+C
+```
+
+`palmd` grabs the touchpad so nothing else sees it, and creates a virtual clone with the same
+name and IDs (so the libinput quirks still apply). Fingers pass through; palms and held edge
+touches don't reach the clone at all. Finger counts are recomputed so a hidden palm next to a
+finger doesn't turn a one-finger move into a two-finger scroll.
+
+If `palmd` exits for any reason, the kernel releases the grab and removes the clone, and the
+real touchpad works again. The keyboard is never touched.
 
 ```sh
 tools/replay.py recordings/*.yml       # per-touch verdicts and a summary
