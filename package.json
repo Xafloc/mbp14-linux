@@ -1,6 +1,6 @@
 {
   "name": "mbp14-linux",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Linux tuning for a MacBookPro14,1",
   "license": "UNLICENSED",
