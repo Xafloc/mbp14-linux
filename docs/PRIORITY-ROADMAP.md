@@ -7,7 +7,7 @@ last checked 2026-11-28
 ## Current Priority Tiers
 
 - **Tier 1 — now:**
-  - Palm rejection step 2: userspace palm filter (below). Stage A done (#3); stage B needs new recordings (#4).
+  - Palm rejection step 2: userspace palm filter (below). Stages A and B done (#3, #4); next the live daemon (#5).
   - Confirm step 1's quirks hold up in daily use; record more data (thumbs, firm presses, typing sessions) to check the threshold.
 - **Tier 2 — next:**
   - Palm rejection step 3: trained classifier, then upstreaming.
@@ -24,8 +24,9 @@ typing sessions) to check the threshold.
 
 ### 2. Userspace palm filter (in progress)
 Issues #3–#6 (milestone "Palm rejection"). Stage A (offline replay harness and baseline
-filter, #3) done 2026-11-28: 6/7 palms caught, 0/36 fingers dropped. Next: B (record touchpad
-and keyboard together, #4), then C (live daemon, #5) and D (systemd service, #6).
+filter, #3) done 2026-11-28: 6/7 palms caught, 0/36 fingers dropped. Stage B (recordings, #4) done 2026-11-28: typing
+with and without the keyboard, and mid-pad palms; added top-zone and shape rules. Next: C (live
+daemon, #5) and D (systemd service, #6).
 
 A daemon that grabs the real touchpad (`EVIOCGRAB`) and re-emits filtered events
 through a `uinput` clone, so the compositor only sees the clone.

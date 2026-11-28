@@ -22,6 +22,12 @@ class Config:
     top_mm: float = 5.0  # zone along the top edge, next to the space bar (0 turns it off)
     edge_timeout_ms: int = 200  # time an edge contact has to move out before it's a palm
     size_threshold: int = 800  # touch major or minor above this is a palm
+    # On applespi a fingertip reports major < minor; a palm's major is 2-3x its minor
+    # from its first frame, long before it grows past size_threshold. 0 turns it off.
+    # Tiny contacts (a fingertip touching down or lifting off) are noisy and reach
+    # 1.48, so the rule only applies once major is at least shape_min_major.
+    shape_ratio: float = 1.6
+    shape_min_major: int = 100
 
 
 @dataclass
@@ -73,6 +79,9 @@ class PalmFilter:
                 self.state[tid] = st
             if st != PALM and (c.major > self.cfg.size_threshold or c.minor > self.cfg.size_threshold):
                 self._palm(c, "size")
+            elif (st != PALM and self.cfg.shape_ratio and c.major >= self.cfg.shape_min_major
+                  and c.major > self.cfg.shape_ratio * c.minor):
+                self._palm(c, "shape")
             elif st == PENDING:
                 if not self._in_edge(c.x, c.y):
                     self.state[tid] = FINGER

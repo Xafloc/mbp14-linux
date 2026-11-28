@@ -26,7 +26,8 @@ last checked 2026-11-28
 - Typing recording (touchpad only: the keyboards were lost because `timeout` sends SIGTERM and libinput record writes extra devices on a clean exit; use `timeout -s INT`). It showed space-bar thumb brushes at the top edge; added a 5 mm top zone: 13 leaked brushes → 1.
 - Touchpad + keyboard recording (`typing-kbd`; key content checked: only `a`). Found and fixed a leak: a contact on a never-used slot has no position in its first frame; it now stays pending until one arrives. 22/85 forwarded, all deliberate.
 - Keypress timing: brushes 0–160 ms after a key, deliberate touches ≥171 ms. Not added as a rule: zones already catch every brush, and the margin is thin.
-- Next: a recording with palms resting mid-pad (the remaining gap, #4); then the live daemon (#5), which needs `python-evdev`.
+- Mid-pad palm recording: size caught 18/21 but leaked 1-3 frames (a tap risk once live). Added a shape rule (major > 1.6x minor, major >= 100): 20/21, 17 on the first frame; no finger dropped in any recording.
+- Next: the live daemon (#5), which needs `python-evdev`. Open weak spots: thumb pad (caught after ~300 ms), single-frame bottom-edge touches.
 
 ### Session 1 — 2026-11-28 — fixwifi PCIe reset, govkit adopted
 - Shipped: `fixwifi` escalation (merged to `main` as cb38e0b); govkit 0.13.2 scaffolded on `dev`; roadmap moved to `docs/PRIORITY-ROADMAP.md`.

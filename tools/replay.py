@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score the palm filter against labeled `libinput record` files.
 
-Usage: tools/replay.py [--edge-mm N] [--top-mm N] [--edge-timeout-ms N] [--size N] FILE...
+Usage: tools/replay.py [--edge-mm N] [--top-mm N] [--edge-timeout-ms N] [--size N] [--shape-ratio N] FILE...
 
 A file's label comes from its name: "palm" or "finger" in the filename.
 Prints each touch, then a summary: palms caught, fingers wrongly dropped,
@@ -34,9 +34,10 @@ def main(argv=None):
     ap.add_argument("--top-mm", type=float, default=Config.top_mm)
     ap.add_argument("--edge-timeout-ms", type=int, default=Config.edge_timeout_ms)
     ap.add_argument("--size", type=int, default=Config.size_threshold)
+    ap.add_argument("--shape-ratio", type=float, default=Config.shape_ratio, help="0 turns it off")
     ap.add_argument("-q", "--quiet", action="store_true", help="summary only")
     args = ap.parse_args(argv)
-    cfg = Config(edge_mm=args.edge_mm, top_mm=args.top_mm, edge_timeout_ms=args.edge_timeout_ms, size_threshold=args.size)
+    cfg = Config(edge_mm=args.edge_mm, top_mm=args.top_mm, edge_timeout_ms=args.edge_timeout_ms, size_threshold=args.size, shape_ratio=args.shape_ratio)
 
     tally = {"palm": [0, 0], "finger": [0, 0]}  # label -> [caught as palm, total]
     leaks = []
