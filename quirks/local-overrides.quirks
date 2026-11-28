@@ -1,0 +1,22 @@
+# MacBookPro14,1 (13" 2017, no Touch Bar). Install to /etc/libinput/local-overrides.quirks
+#
+# applespi reports vendor 0x0000 (kbd) / 0x06cb (touchpad), so libinput's stock
+# Apple SPI quirks (MatchVendor=0x05AC) never match. Match by name instead.
+[Apple SPI Keyboard (local)]
+MatchUdevType=keyboard
+MatchName=Apple SPI Keyboard
+AttrKeyboardIntegration=internal
+
+# ModelAppleTouchpad is deliberately NOT set: in libinput 1.32 it disables edge
+# palm detection, and on this machine 6 of 7 recorded palm touches started in
+# the outer 8 mm while 0 of 36 finger touches did (see recordings/, tools/).
+# Its other effects (natural-scroll and clickfinger defaults) are set by the
+# compositor anyway.
+#
+# libinput marks a touch as a palm if TOUCH_MAJOR *or* TOUCH_MINOR exceeds the
+# threshold. Finger maxima recorded: major 478, minor 716. 800 leaves margin.
+[Apple SPI Touchpad (local)]
+MatchUdevType=touchpad
+MatchName=Apple SPI Touchpad
+AttrTouchSizeRange=150:130
+AttrPalmSizeThreshold=800

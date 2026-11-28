@@ -1,0 +1,22 @@
+#!/bin/bash
+# Reload the Broadcom wifi driver when the BCM4350 fails to come up after a reboot.
+set -e
+
+echo "Reloading wifi driver..."
+sudo modprobe -r brcmfmac
+sleep 1
+sudo modprobe brcmfmac
+
+# Give the interface a few seconds to appear.
+for i in {1..10}; do
+  if ip link show wlp2s0 &>/dev/null; then
+    echo "Wifi device is back. NetworkManager should reconnect shortly."
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "Wifi still not detected. Last driver messages:"
+sudo dmesg | grep -i brcmf | tail -5
+echo "Try a full shutdown (not restart), then power on again."
+exit 1
