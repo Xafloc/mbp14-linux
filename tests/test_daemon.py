@@ -22,7 +22,7 @@ class Ev:
         self.type, self.code, self.value = etype, code, value
 
 
-def fake_evdev(path, drop_at=None):
+def fake_evdev(path, drop_at=None, on_read=None):
     (tp,) = [d for d in load(path) if ABS_MT_POSITION_X in d.absinfo]
     events = []
     for i, (t, frame) in enumerate(tp.frames):
@@ -52,7 +52,12 @@ def fake_evdev(path, drop_at=None):
         def ungrab(self):
             Device.grabbed = False
 
+        reads = 0
+
         def read(self):
+            if on_read:
+                on_read(Device.reads)
+            Device.reads += 1
             batch, self.queue = self.queue[:500], self.queue[500:]
             if not batch:
                 raise KeyboardInterrupt  # recording finished: stop the loop like Ctrl+C would
@@ -85,11 +90,15 @@ def fake_evdev(path, drop_at=None):
     return mod, Device, UInput
 
 
-def run_daemon(path, *args, drop_at=None):
-    mod, Device, UInput = fake_evdev(path, drop_at)
+REAL_MUTEFILE = daemon.MuteFile
+
+
+def run_daemon(path, *args, drop_at=None, on_read=None):
+    mod, Device, UInput = fake_evdev(path, drop_at, on_read)
     with mock.patch.dict(sys.modules, {"evdev": mod}), \
             mock.patch.object(daemon.os, "geteuid", return_value=0), \
             mock.patch.object(daemon.select, "select", side_effect=lambda r, w, x, t: (r, [], [])), \
+            mock.patch.object(daemon, "MuteFile", lambda p: REAL_MUTEFILE(p, interval=0)), \
             mock.patch.object(daemon, "log"):
         try:
             daemon.main(list(args))
@@ -133,6 +142,26 @@ class Daemon(unittest.TestCase):
     def test_dropped_events_resync_without_breaking_the_stream(self):
         _, UInput = run_daemon(self.TYPING, drop_at=3000)
         self.check_stream(UInput.made[0])
+
+    def test_omarchy_toggle_mutes_and_unmutes_the_clone(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            flag = os.path.join(tmp, "touchpad-disabled-name")
+
+            def toggle(n):  # off for the middle of the recording, then back on
+                if n == 5:
+                    open(flag, "w").write("apple-spi-touchpad\n")
+                if n == 20:
+                    os.remove(flag)
+
+            _, UInput = run_daemon(self.TYPING, "--mute-file", flag, on_read=toggle)
+            muted_ui = UInput.made[0]
+            clone = self.check_stream(muted_ui)
+            self.assertEqual(clone.active, {})
+            _, UInput = run_daemon(self.TYPING)
+        shown = lambda ui: {v for f in ui.frames for (t, c, v) in f if t == EV_ABS and c == 57 and v >= 0}
+        self.assertLess(len(shown(muted_ui)), len(shown(UInput.made[0])))
+        self.assertGreater(len(shown(muted_ui)), 0, "never came back after the toggle went on")
 
     def test_dry_run_neither_grabs_nor_creates_a_clone(self):
         Device, UInput = run_daemon(self.PALMS, "--dry-run")

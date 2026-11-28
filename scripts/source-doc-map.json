@@ -21,6 +21,15 @@
     },
     {
       "source": [
+        "system/**"
+      ],
+      "docs": [
+        "README.md"
+      ],
+      "severity": "gate"
+    },
+    {
+      "source": [
         "palmfilter/**"
       ],
       "docs": [

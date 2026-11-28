@@ -7,10 +7,9 @@ last checked 2026-11-28
 ## Current Priority Tiers
 
 - **Tier 1 — now:**
-  - Palm rejection step 2: userspace palm filter (below). Stages A and B done (#3, #4); next the live daemon (#5).
-  - Confirm step 1's quirks hold up in daily use; record more data (thumbs, firm presses, typing sessions) to check the threshold.
+  - Live with `palmd` in daily use; note any touch it wrongly drops (clicking at the far right edge, deliberate touches starting at the top edge) or palm it lets through (the thumb pad is the known weak spot).
 - **Tier 2 — next:**
-  - Palm rejection step 3: trained classifier, then upstreaming.
+  - Palm rejection step 3: trained classifier (logging labeled touches from `palmd`), then upstreaming.
   - Confirm `fixwifi`'s PCIe reset recovers the BCM4350 the next time it fails after a restart.
 - **Tier 3 — later:**
   - Richer sensor data research (step 3, below).
@@ -22,11 +21,12 @@ Edge palm detection enabled (`ModelAppleTouchpad=0` overrides the stock applespi
 Next: confirm it holds up in daily use, and record more data (thumbs, firm presses,
 typing sessions) to check the threshold.
 
-### 2. Userspace palm filter (in progress)
+### 2. Userspace palm filter — done 2026-11-28
 Issues #3–#6 (milestone "Palm rejection"). Stage A (offline replay harness and baseline
 filter, #3) done 2026-11-28: 6/7 palms caught, 0/36 fingers dropped. Stage B (recordings, #4) done 2026-11-28: typing
-with and without the keyboard, and mid-pad palms; added top-zone and shape rules. Next: C (live
-daemon, #5) and D (systemd service, #6).
+with and without the keyboard, and mid-pad palms; added top-zone and shape rules. Stage C (live daemon,
+#5) and D (systemd service, udev integration rule, Omarchy toggle, #6) done 2026-11-28; installed
+and running as `palmd.service`.
 
 A daemon that grabs the real touchpad (`EVIOCGRAB`) and re-emits filtered events
 through a `uinput` clone, so the compositor only sees the clone.
@@ -56,3 +56,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 |------|---------|---------|
 | 2026-11-28 | 1 | Roadmap scaffolded by govkit; palm-rejection plan moved in from `docs/ROADMAP.md`. |
 | 2026-11-28 | 1 | Step 2 split into issues #3–#6; stage A (offline filter) done. |
+| 2026-11-28 | 3 | Step 2 done: live daemon installed as a service (#5, #6). |

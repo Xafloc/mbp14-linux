@@ -89,7 +89,33 @@ def lift_all(ui, rw):
         if rw.keys.get(code):
             ui.write(EV_KEY, code, 0)
             rw.keys[code] = 0
+    rw.out_slot = None  # the slot written above isn't tracked; make the next frame set it
     ui.syn()
+
+
+def forget_clone_state(rw):
+    """After output was discarded (muted), the clone shows nothing: make the rewriter agree,
+    so the next frame shows current fingers as fresh touches with their full state."""
+    rw.visible.clear()
+    rw.keys.clear()
+    rw.single.clear()
+    rw.out_slot = None
+
+
+class MuteFile:
+    """Omarchy's touchpad toggle writes this file when the touchpad is switched off
+    and deletes it when it's switched on. While it exists, the clone stays silent."""
+
+    def __init__(self, path, interval=0.25):
+        self.path, self.interval, self.checked, self.value = path, interval, -1e9, False
+
+    def muted(self):
+        if not self.path:
+            return False
+        now = time.monotonic()
+        if now - self.checked >= self.interval:
+            self.checked, self.value = now, os.path.exists(self.path)
+        return self.value
 
 
 def main(argv=None):
@@ -98,6 +124,7 @@ def main(argv=None):
     ap.add_argument("--duration", type=float, default=0, help="stop after this many seconds (0 = run until stopped)")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every touch's verdict")
     ap.add_argument("--device", default=TOUCHPAD_NAME, help="input device name")
+    ap.add_argument("--mute-file", help="stay silent while this file exists (Omarchy's touchpad toggle state file)")
     args = ap.parse_args(argv)
 
     try:
@@ -122,9 +149,15 @@ def main(argv=None):
         signal.signal(sig, lambda *_: stop.append(True))
     deadline = time.monotonic() + args.duration if args.duration else None
 
+    mute, muted = MuteFile(args.mute_file), False
     frame, dropping = [], False
     try:
         while not stop:
+            if ui and mute.muted() != muted:
+                muted = not muted
+                if muted:
+                    lift_all(ui, rw)
+                log(f"palmd: touchpad switched {'off' if muted else 'on'} by {args.mute_file}")
             timeout = 0.5 if deadline is None else max(0.0, min(0.5, deadline - time.monotonic()))
             if deadline is not None and time.monotonic() >= deadline:
                 break
@@ -148,7 +181,9 @@ def main(argv=None):
                     out, states = rw.process(t_us, frame)
                     frame = []
                     verdicts.update(rw, states)
-                    if ui and out:
+                    if muted:
+                        forget_clone_state(rw)
+                    elif ui and out:
                         for etype, code, value in out:
                             ui.write(etype, code, value)
                         ui.syn()

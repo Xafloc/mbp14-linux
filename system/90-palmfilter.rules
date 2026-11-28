@@ -1,0 +1,5 @@
+# palmd's virtual touchpad (phys "palmfilter") stands in for the real one, so tag it
+# as built in like the real one. libinput only pairs a touchpad with the keyboard for
+# disable-while-typing when the touchpad is internal; without this, the clone has no
+# integration property at all. Runs after 70-touchpad.rules, so it wins.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Apple SPI Touchpad", ATTRS{phys}=="palmfilter", ENV{ID_INPUT_TOUCHPAD_INTEGRATION}="internal", ENV{ID_INTEGRATION}="internal"
