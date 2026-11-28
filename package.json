@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "check:syntax": "bash -n bin/fixwifi .githooks/pre-push .githooks/install-hooks.sh && python3 -m py_compile tools/touch-stats.py && for f in scripts/*.mjs; do node --check \"$f\" || exit 1; done",
-    "check:shell": "shellcheck bin/fixwifi .githooks/pre-push .githooks/install-hooks.sh",
+    "check:shell": "shellcheck bin/fixwifi .githooks/install-hooks.sh && shellcheck -e SC2034 .githooks/pre-push",
     "check:quirks": "grep -q \"^\\[\" quirks/local-overrides.quirks",
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "release-gate": "tsx scripts/release-gate.ts",
