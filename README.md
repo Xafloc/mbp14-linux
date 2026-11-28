@@ -87,8 +87,8 @@ npm test
 ```
 
 A recording's label comes from its filename (`palm` or `finger`). On the 2026-11-28 recordings,
-the rules (8 mm side zones and a 5 mm top zone with a 200 ms grace period, size above 800) catch
-6 of 7 palms, drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is
+the rules (8 mm side zones and a 5 mm top zone with a 200 ms grace period, size above 800, and
+shape: major more than 1.6x minor once major is 100+) catch 6 of 7 palms, drop 0 of 36 fingers, and let no palm frames through before catching it. The miss is
 a small mid-pad touch at the start of the palm recording that looks like a finger.
 
 In a minute of normal typing (`typing-mixed`, touchpad only) they drop 85 of 87 touches. The top
@@ -98,6 +98,14 @@ zone is what catches the right thumb brushing the pad on the space bar: without 
 between. The filter forwards 22 of 85 touches, all deliberate moves; every brush started at an
 edge. Brushes mostly land 0–160 ms after a keypress and deliberate touches 171 ms or later, but
 since the zones already catch every brush, a keypress rule isn't added until mid-pad brushes show up.
+
+`palm-midpad` is palms placed in the middle of the pad, where the edge zones can't help. Size
+alone caught 18 of 21 but leaked 1-3 frames on most, which the live daemon could turn into a tap.
+Shape catches them on landing: on this touchpad a fingertip reports major < minor, while a palm's
+major is 2-3x its minor from its first frame. Result: 20 of 21, 17 on their first frame. Fingertips
+only reach a high ratio when tiny (touching down or lifting off, e.g. 62/42), hence the 100 floor;
+above it, the highest finger ratio seen is 1.39. Still weak: the thumb pad (round like a fingertip,
+caught after ~300 ms) and one single-frame touch at the bottom edge.
 
 Record several devices with `timeout -s INT`: libinput record writes every device after the first
 only on a clean exit, and plain `timeout` (SIGTERM) loses them.

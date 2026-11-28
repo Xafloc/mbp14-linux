@@ -91,6 +91,20 @@ class FilterRules(unittest.TestCase):
         self.assertEqual(states[1][1], PALM)
         self.assertEqual(states[2][1], PALM)
 
+    def test_elongated_contact_is_a_palm_on_its_first_frame(self):
+        # A palm lands as major 2-3x minor, well before it's big enough for the size rule.
+        states = run([(0, down(1, 1000, 4000, major=526, minor=242))])
+        self.assertEqual(states[0][1], PALM)
+
+    def test_fingertip_shape_is_not_a_palm(self):
+        states = run([(0, down(1, 1000, 4000, major=330, minor=454))])
+        self.assertEqual(states[0][1], FINGER)
+
+    def test_tiny_noisy_contact_is_not_judged_by_shape(self):
+        # A fingertip lifting off reached 62/42 (ratio 1.48) in a recording.
+        states = run([(0, down(1, 1000, 4000, major=90, minor=40))])
+        self.assertEqual(states[0][1], FINGER)
+
     def test_threshold_is_configurable(self):
         states = run([(0, down(1, 1000, 4000, major=700))], Config(size_threshold=600))
         self.assertEqual(states[0][1], PALM)
@@ -195,6 +209,12 @@ class Recordings(unittest.TestCase):
         forwarded = [r for r in replay(tp) if r.verdict != PALM]
         self.assertLessEqual(len(forwarded), 22)
         self.assertTrue(all(GEO.x_min + 768 < r.start_x < GEO.x_max - 768 for r in forwarded))
+
+    def test_midpad_palms_are_caught_on_landing(self):
+        results = self.score("2026-11-28-palm-midpad.yml")
+        palms = [r for r in results if r.verdict == PALM]
+        self.assertGreaterEqual(len(palms), 20)
+        self.assertGreaterEqual(sum(1 for r in palms if r.leaked_before_palm == 0), 18)
 
     def test_palms_are_caught_without_leaking(self):
         results = self.score("2026-11-28-palm.yml")
