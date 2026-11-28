@@ -30,6 +30,7 @@ last checked 2026-11-28
 - Shipped: `bin/palmd-install`, `system/palmd.service` (sandboxed, restart on failure), `system/90-palmfilter.rules` (clone tagged internal), `--mute-file` for Omarchy's toggle. 37 tests.
 - Verified installed: service active and enabled; clone `event12` has `ID_INPUT_TOUCHPAD_INTEGRATION=internal`; Omarchy toggle off/on muted and restored the clone (journal).
 - Next: daily use; then step 3.
+- Trial: a week of verbose logging (2026-11-28 to about 2026-12-05) via the drop-in `/etc/systemd/system/palmd.service.d/verbose.conf`; the owner notes misbehaviour times to match against `journalctl -u palmd`. Remove the drop-in afterwards.
 
 ### Session 3 — 2026-11-28 — palm filter stage C (live daemon)
 - Built: `palmfilter/rewrite.py` (frame rewriter: hides palms, re-shows edge touches that move inward with full state, recomputes BTN_TOUCH/BTN_TOOL_* and ABS_X/Y), `palmfilter/daemon.py` + `bin/palmd` (grab, uinput clone with the touchpad's name/IDs, `--dry-run`, `--duration`, SYN_DROPPED resync, clean release on exit).
