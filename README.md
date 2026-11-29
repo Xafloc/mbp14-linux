@@ -76,6 +76,8 @@ this exact machine on Omarchy:
   but measured one slot at a time the speakers sit left, right, right, left. Without this, stereo
   left and right both reach both sides and everything sounds centred. Test with a stereo stream
   (`speaker-test -D pipewire -c 2 -t wav -l 1`), not `Front_Left.wav`, which is mono.
+  It also never suspends the speaker sink: the driver never powers the amps off, and left
+  unclocked after the device closes they hiss louder than when fed silence (costs ~0.5% of a core).
 - ALSA's `PCM` control is a softvol PipeWire no longer moves; it was at 89% (−5.4 dB). Set it to
   unity once: `amixer -c0 set PCM 100%` (saved at shutdown by `alsa-restore`).
 - `power_save=0` for `snd_hda_intel` (written by `cs8409-install`): with power saving the codec
