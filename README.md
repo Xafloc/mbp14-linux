@@ -72,6 +72,12 @@ this exact machine on Omarchy:
   2-channel playback comes out as **full-scale noise at any volume**; 4-channel is clean. The rule
   forces the Surround 4.0 profile, upmixes stereo into it, and uses PipeWire's own volume (the
   codec has no hardware volume). Install it before the driver.
+  It also declares the real channel order, `[ FL FR RR RL ]`: the driver advertises FL FR RL RR,
+  but measured one slot at a time the speakers sit left, right, right, left. Without this, stereo
+  left and right both reach both sides and everything sounds centred. Test with a stereo stream
+  (`speaker-test -D pipewire -c 2 -t wav -l 1`), not `Front_Left.wav`, which is mono.
+- ALSA's `PCM` control is a softvol PipeWire no longer moves; it was at 89% (−5.4 dB). Set it to
+  unity once: `amixer -c0 set PCM 100%` (saved at shutdown by `alsa-restore`).
 - `power_save=0` for `snd_hda_intel` (written by `cs8409-install`): with power saving the codec
   breaks after 10 s idle.
 

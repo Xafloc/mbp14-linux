@@ -26,6 +26,12 @@ last checked 2026-11-28
 
 ## Session Handoff
 
+### Session 6 — 2026-11-28 — speakers working
+- Installed and rebooted: patched module loads from `updates/`, Apple path in the kernel log, Surround 4.0 active. Speakers play, no noise.
+- Fixed stereo: measured the slots (left, right, right, left) and set `audio.position = [ FL FR RR RL ]` in the WirePlumber rule; left/right confirmed with `speaker-test -c 2`.
+- Raised ALSA `PCM` softvol from 89% (−5.4 dB) to 100%.
+- Next: owner judges loudness; if still quiet, a PipeWire filter-chain compressor/limiter. Rebuild the module after each kernel update.
+
 ### Session 5 — 2026-11-28 — speakers (cs8409), heat check
 - Heat: palmd uses ~1% of a core; the warmth is the `performance` power profile (Omarchy default on AC) plus Chrome.
 - Speakers: built and verified the patched cs8409 driver (`bin/cs8409-build`), installed the WirePlumber 4.0-profile rule, volume 20%. Issue #11.
