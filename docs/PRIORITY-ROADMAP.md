@@ -10,6 +10,7 @@ last checked 2026-11-28
   - Live with `palmd` in daily use; note any touch it wrongly drops (clicking at the far right edge, deliberate touches starting at the top edge) or palm it lets through (the thumb pad is the known weak spot).
 - **Tier 2 — next:**
   - Palm rejection step 3: trained classifier (logging labeled touches from `palmd`), then upstreaming.
+  - Speakers (#11): after every kernel update, boot it and run `bin/cs8409-build` + `sudo bin/cs8409-install` again. Speaker processing is in (`system/52-mbp14-speaker-dsp.conf`); gather feedback from other 14,1 owners, then consider offering it to Omarchy as a speaker tuning (`omarchy-audio-tuning` ships none for Macs).
   - Confirm `fixwifi`'s PCIe reset recovers the BCM4350 the next time it fails after a restart.
 - **Tier 3 — later:**
   - Richer sensor data research (step 3, below).
@@ -57,3 +58,5 @@ through a `uinput` clone, so the compositor only sees the clone.
 | 2026-11-28 | 1 | Roadmap scaffolded by govkit; palm-rejection plan moved in from `docs/ROADMAP.md`. |
 | 2026-11-28 | 1 | Step 2 split into issues #3–#6; stage A (offline filter) done. |
 | 2026-11-28 | 3 | Step 2 done: live daemon installed as a service (#5, #6). |
+| 2026-11-28 | 6 | Speakers working (#11): channel order fixed; rebuild-after-kernel-update noted. |
+| 2026-11-28 | 6 | Speaker processing (filter chain, measured EQ) added; feedback and upstreaming queued. |

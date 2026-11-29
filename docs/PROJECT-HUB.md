@@ -26,10 +26,23 @@ last checked 2026-11-28
 
 ## Session Handoff
 
+### Session 6 — 2026-11-28 — speakers working
+- Installed and rebooted: patched module loads from `updates/`, Apple path in the kernel log, Surround 4.0 active. Speakers play, no noise.
+- Fixed stereo: measured the slots (left, right, right, left) and set `audio.position = [ FL FR RR RL ]` in the WirePlumber rule; left/right confirmed with `speaker-test -c 2`.
+- Raised ALSA `PCM` softvol from 89% (−5.4 dB) to 100%.
+- Speaker processing: `system/52-mbp14-speaker-dsp.conf` (filter chain: high-pass, EQ fitted to a built-in-mic measurement, sc4 compressor, lookahead limiter, direct 4-slot fan-out; needs `swh-plugins`). Owner: "much better". The "quiet" was mostly the DSP sink left at 30% (Omarchy's keys move the physical sink, by design).
+- Next: get feedback from other 14,1 owners (r/omarchy post drafted); maybe package as an Omarchy speaker tuning. Rebuild the module after each kernel update.
+
+### Session 5 — 2026-11-28 — speakers (cs8409), heat check
+- Heat: palmd uses ~1% of a core; the warmth is the `performance` power profile (Omarchy default on AC) plus Chrome.
+- Speakers: built and verified the patched cs8409 driver (`bin/cs8409-build`), installed the WirePlumber 4.0-profile rule, volume 20%. Issue #11.
+- Next: owner runs `sudo bin/cs8409-install` and reboots; then check the kernel log for the Apple path, test at low volume, and PR.
+
 ### Session 4 — 2026-11-28 — palm filter stage D (service)
 - Shipped: `bin/palmd-install`, `system/palmd.service` (sandboxed, restart on failure), `system/90-palmfilter.rules` (clone tagged internal), `--mute-file` for Omarchy's toggle. 37 tests.
 - Verified installed: service active and enabled; clone `event12` has `ID_INPUT_TOUCHPAD_INTEGRATION=internal`; Omarchy toggle off/on muted and restored the clone (journal).
 - Next: daily use; then step 3.
+- Trial: a week of verbose logging (2026-11-28 to about 2026-12-05) via the drop-in `/etc/systemd/system/palmd.service.d/verbose.conf`; the owner notes misbehaviour times to match against `journalctl -u palmd`. Remove the drop-in afterwards.
 
 ### Session 3 — 2026-11-28 — palm filter stage C (live daemon)
 - Built: `palmfilter/rewrite.py` (frame rewriter: hides palms, re-shows edge touches that move inward with full state, recomputes BTN_TOUCH/BTN_TOOL_* and ABS_X/Y), `palmfilter/daemon.py` + `bin/palmd` (grab, uinput clone with the touchpad's name/IDs, `--dry-run`, `--duration`, SYN_DROPPED resync, clean release on exit).

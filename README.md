@@ -15,7 +15,8 @@ on the MacBookPro14,1.
 | `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `bin/palmd` | The live palm filter: grabs the touchpad and re-emits filtered events through a virtual clone |
 | `bin/palmd-install` | Installs palmd as a systemd service (or removes it with `--uninstall`) |
-| `system/` | The systemd unit and the udev rule that marks the clone as a built-in touchpad |
+| `system/` | The palmd systemd unit and udev rule; the WirePlumber rule for the speakers |
+| `bin/cs8409-build`, `bin/cs8409-install` | Build, verify and install the patched cs8409 driver that makes the speakers work |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
 | `docs/PROJECT-HUB.md` | Current status, decisions, and session handoffs (govkit) |
@@ -42,6 +43,64 @@ brcmfmac: brcmf_pcie_probe: failed 14e4:43a3
 
 The chip doesn't respond on PCIe because a warm restart doesn't fully reset it.
 Run `fixwifi`. If that fails, shut down fully and power on again.
+
+### Speakers silent (audio device present)
+
+The card shows up, the volume moves, nothing comes out. The in-tree `snd_hda_codec_cs8409`
+driver configures the CS8409 generically (`line_outs=2 ... type:speaker` in `journalctl -k`) but
+never powers up this model's speaker amplifiers. The fix is the out-of-tree
+[davidjo/snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro) driver, which patches
+the kernel's own cs8409 source.
+
+```sh
+bin/cs8409-build              # as you: builds for the running kernel and verifies it (~30 s)
+sudo bin/cs8409-install       # copies it to /lib/modules/$(uname -r)/updates, then reboot
+sudo bin/cs8409-install --uninstall
+```
+
+`cs8409-build` pins the driver to a reviewed commit, checks the kernel.org source checksum, and
+then compares every struct the module shares with the running kernel (538, and the field layout of
+the 84 sound ones) against the kernel's BTF. The module is built from kernel.org source but runs on
+Omarchy's kernel; if a distro patch changed a sound struct, the module would crash the kernel on
+first use (the driver's issues #193, #205). Any difference fails the build. Tested: a build with one
+extra field in `hda_gen_spec` is rejected.
+
+Also needed, both from [#217](https://github.com/davidjo/snd_hda_macbookpro/issues/217), which is
+this exact machine on Omarchy:
+
+- `system/51-mbp14-cs8409.conf` in `~/.config/wireplumber/wireplumber.conf.d/`. On this model
+  2-channel playback comes out as **full-scale noise at any volume**; 4-channel is clean. The rule
+  forces the Surround 4.0 profile, upmixes stereo into it, and uses PipeWire's own volume (the
+  codec has no hardware volume). Install it before the driver.
+  It also declares the real channel order, `[ FL FR RR RL ]`: the driver advertises FL FR RL RR,
+  but measured one slot at a time the speakers sit left, right, right, left. Without this, stereo
+  left and right both reach both sides and everything sounds centred. Test with a stereo stream
+  (`speaker-test -D pipewire -c 2 -t wav -l 1`), not `Front_Left.wav`, which is mono.
+- ALSA's `PCM` control is a softvol PipeWire no longer moves; it was at 89% (−5.4 dB). Set it to
+  unity once: `amixer -c0 set PCM 100%` (saved at shutdown by `alsa-restore`).
+- `power_save=0` for `snd_hda_intel` (written by `cs8409-install`): with power saving the codec
+  breaks after 10 s idle.
+
+**Making them sound like speakers.** Raw, they are thin and quiet: macOS drives them through
+heavy processing. `system/52-mbp14-speaker-dsp.conf` adds a "MacBook Speakers" output that does
+the same job: a high-pass at 120 Hz, an EQ fitted to a built-in-mic measurement (bass falls about
+6 dB/octave below 600 Hz; the EQ lifts 200–500 Hz by up to ~11 dB), a compressor, and a −1 dB
+lookahead limiter so the speakers never get a clipped signal. It feeds all four drivers directly.
+
+```sh
+sudo pacman -S swh-plugins     # the compressor and limiter
+cp system/52-mbp14-speaker-dsp.conf ~/.config/pipewire/pipewire.conf.d/
+systemctl --user restart pipewire pipewire-pulse wireplumber
+```
+
+Keep "MacBook Speakers" at **100%**. Omarchy's volume keys deliberately skip a processing output
+and move the real speakers underneath, so a lower setting just starves the chain (at 30% it was
+31 dB down and sounded quiet and hollow). To turn the processing off, pick "Built-in Audio Analog
+Surround 4.0" as the output.
+
+**After every kernel update** the speakers go silent again (the new kernel has no copy of the
+module and falls back to the in-tree driver, which is harmless). Boot the new kernel, then run
+`bin/cs8409-build` and `sudo bin/cs8409-install` again.
 
 ### Palm rejection
 

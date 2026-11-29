@@ -1,0 +1,122 @@
+#!/bin/bash
+# Build the patched cs8409 sound driver (speakers) for the running kernel, and verify it.
+#
+#   bin/cs8409-build            # as your normal user; prints the install command at the end
+#   bin/cs8409-build 7.2.16-1-omarchy   # build for another installed kernel
+#
+# Why: the in-tree cs8409 driver never powers up the MacBookPro14,1 speaker amps, so the
+# speakers are silent. davidjo/snd_hda_macbookpro patches the kernel's own cs8409 source.
+#
+# Safety:
+# - The driver is pinned to a reviewed commit (DRIVER_COMMIT). Bump it only after reading
+#   the new changes.
+# - The kernel.org source is checked against kernel.org's published sha256sums.
+# - The module is built from kernel.org source, but runs against Omarchy's kernel. If the two
+#   disagree on a sound struct layout, the module crashes the kernel on first use (see the
+#   driver's issues #193 and #205). So every struct the module shares with the running sound
+#   modules is compared, size and field offsets, against the kernel's own BTF; any
+#   difference fails the build. This only works for the running kernel.
+set -euo pipefail
+
+DRIVER_REPO=https://github.com/davidjo/snd_hda_macbookpro.git
+DRIVER_COMMIT=1931615d723899f64b352e9e7ed2368c21c49728  # reviewed 2026-11-28
+
+UNAME=${1:-$(uname -r)}
+VERSION=${UNAME%%-*}           # 7.2.15
+MAJOR=${VERSION%%.*}           # 7
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/mbp14-linux/cs8409
+OUT=$CACHE/out/$UNAME
+KO=$OUT/snd-hda-codec-cs8409.ko
+
+die() { echo "cs8409-build: $*" >&2; exit 1; }
+[[ $EUID -ne 0 ]] || die "run as your normal user, not root"
+[[ -d /lib/modules/$UNAME/build ]] || die "no kernel headers for $UNAME (sudo pacman -S linux-omarchy-headers)"
+for t in git curl patch make pahole sha256sum; do command -v $t >/dev/null || die "missing $t"; done
+mkdir -p "$CACHE" "$OUT"
+
+# 1. Driver source at the pinned commit
+if [[ ! -d $CACHE/driver/.git ]]; then
+  git clone -q "$DRIVER_REPO" "$CACHE/driver"
+fi
+git -C "$CACHE/driver" fetch -q origin
+git -C "$CACHE/driver" -c advice.detachedHead=false checkout -q "$DRIVER_COMMIT"
+echo "driver: $DRIVER_COMMIT"
+
+# 2. Kernel source, checksum-verified
+tarball=$CACHE/linux-$VERSION.tar.xz
+if [[ ! -f $tarball ]]; then
+  curl -fsSL -o "$tarball.part" "https://cdn.kernel.org/pub/linux/kernel/v$MAJOR.x/linux-$VERSION.tar.xz"
+  mv "$tarball.part" "$tarball"
+fi
+curl -fsSL -o "$CACHE/sha256sums.asc" "https://cdn.kernel.org/pub/linux/kernel/v$MAJOR.x/sha256sums.asc"
+(cd "$CACHE" && grep " linux-$VERSION.tar.xz\$" sha256sums.asc | sha256sum -c --quiet -) \
+  || die "checksum mismatch for linux-$VERSION.tar.xz"
+echo "kernel source: linux-$VERSION.tar.xz (checksum OK)"
+
+# 3. Patch and build (the same steps as the driver's install.cirrus.driver.sh, minus install)
+W=$CACHE/work
+rm -rf "$W" && mkdir -p "$W/build"
+cp -a "$CACHE/driver/." "$W/"
+tar --strip-components=2 -xf "$tarball" --directory="$W/build" "linux-$VERSION/sound/hda"
+H=$W/build/hda
+for m in "" common codecs codecs/cirrus; do mv "$H/$m/Makefile" "$H/$m/Makefile.orig"; done
+cp "$W/makefiles/Makefile" "$H/"
+cp "$W/makefiles/Makefile_common" "$H/common/Makefile"
+cp "$W/makefiles/Makefile_codecs" "$H/codecs/Makefile"
+cp "$W/makefiles/Makefile_cirrus" "$H/codecs/cirrus/Makefile"
+for f in cirrus_apple.h patch_cirrus_boot84.h patch_cirrus_new84.h patch_cirrus_real84.h \
+         patch_cirrus_hda_generic_copy.h patch_cirrus_real84_i2c.h; do
+  cp "$W/patch_cirrus/$f" "$H/codecs/cirrus/"
+done
+(cd "$H" && patch -s -p1 < ../../patch_cs8409.c.diff && patch -s -p1 < ../../patch_cs8409.h.diff)
+make -s -C "$W" KERNELRELEASE="$UNAME" >/dev/null
+cp "$H/codecs/cirrus/snd-hda-codec-cs8409.ko" "$KO"
+echo "built: $KO"
+
+# 4. Verify struct layouts against the running kernel
+if [[ $UNAME != "$(uname -r)" ]]; then
+  echo "WARNING: $UNAME is not the running kernel; struct layouts NOT verified."
+  echo "Boot into $UNAME and run this again before installing."
+  exit 2
+fi
+norm() {
+  grep -E '/\*\s*[0-9]+' \
+    | sed -E 's/ __attribute__\(\(__aligned__\([0-9]+\)\)\)//g; s#/\* *(XXX|size|sum|members|cachelines|last cacheline|paddings|holes|padding|bit_padding|bit holes).*##' \
+    | sed -E 's/[[:space:]]+/ /g' | grep -v '^ $' || true
+}
+run_btf() {  # pahole args for a running module's BTF
+  if [[ $1 == vmlinux ]]; then echo /sys/kernel/btf/vmlinux; else echo "--btf_base /sys/kernel/btf/vmlinux /sys/kernel/btf/$1"; fi
+}
+mods=(vmlinux snd_hda_core snd_hda_codec snd_hda_codec_generic snd_pcm snd snd_hda_scodec_component)
+declare -A size where
+for m in "${mods[@]}"; do
+  [[ $m == vmlinux || -e /sys/kernel/btf/$m ]] || continue
+  # shellcheck disable=SC2046
+  while read -r name sz _; do
+    [[ -n ${size[$name]:-} ]] && continue
+    size[$name]=$sz; where[$name]=$m
+  done < <(pahole --sizes $(run_btf "$m") 2>/dev/null)
+done
+shared=0; sound=0; bad=0
+while read -r name sz _; do
+  [[ -n ${size[$name]:-} ]] || continue
+  shared=$((shared + 1))
+  if [[ ${size[$name]} != "$sz" ]]; then
+    echo "MISMATCH size: struct $name is ${size[$name]} in the kernel, $sz in the module"; bad=$((bad + 1)); continue
+  fi
+  if [[ $name =~ ^(hda|hdac|snd|auto|nid|badness) ]]; then
+    sound=$((sound + 1))
+    # shellcheck disable=SC2046
+    if [[ "$(pahole -C "$name" $(run_btf "${where[$name]}") 2>/dev/null | norm)" != "$(pahole -C "$name" "$KO" 2>/dev/null | norm)" ]]; then
+      echo "MISMATCH layout: struct $name"; bad=$((bad + 1))
+    fi
+  fi
+done < <(pahole --sizes "$KO" 2>/dev/null)
+(( shared > 100 )) || { rm -f "$KO"; die "only $shared shared structs found; can't verify, refusing"; }
+if (( bad > 0 )); then
+  rm -f "$KO"
+  die "$bad struct layout mismatches: this module would crash the kernel. Not installing."
+fi
+echo "verified: $shared shared structs same size, $sound sound structs same field layout"
+echo
+echo "Install it with:  sudo $(dirname "$(readlink -f "$0")")/cs8409-install"
