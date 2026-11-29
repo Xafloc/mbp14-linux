@@ -30,7 +30,8 @@ last checked 2026-11-28
 - Installed and rebooted: patched module loads from `updates/`, Apple path in the kernel log, Surround 4.0 active. Speakers play, no noise.
 - Fixed stereo: measured the slots (left, right, right, left) and set `audio.position = [ FL FR RR RL ]` in the WirePlumber rule; left/right confirmed with `speaker-test -c 2`.
 - Raised ALSA `PCM` softvol from 89% (−5.4 dB) to 100%.
-- Next: owner judges loudness; if still quiet, a PipeWire filter-chain compressor/limiter. Rebuild the module after each kernel update.
+- Speaker processing: `system/52-mbp14-speaker-dsp.conf` (filter chain: high-pass, EQ fitted to a built-in-mic measurement, sc4 compressor, lookahead limiter, direct 4-slot fan-out; needs `swh-plugins`). Owner: "much better". The "quiet" was mostly the DSP sink left at 30% (Omarchy's keys move the physical sink, by design).
+- Next: get feedback from other 14,1 owners (r/omarchy post drafted); maybe package as an Omarchy speaker tuning. Rebuild the module after each kernel update.
 
 ### Session 5 — 2026-11-28 — speakers (cs8409), heat check
 - Heat: palmd uses ~1% of a core; the warmth is the `performance` power profile (Omarchy default on AC) plus Chrome.

@@ -81,6 +81,23 @@ this exact machine on Omarchy:
 - `power_save=0` for `snd_hda_intel` (written by `cs8409-install`): with power saving the codec
   breaks after 10 s idle.
 
+**Making them sound like speakers.** Raw, they are thin and quiet: macOS drives them through
+heavy processing. `system/52-mbp14-speaker-dsp.conf` adds a "MacBook Speakers" output that does
+the same job: a high-pass at 120 Hz, an EQ fitted to a built-in-mic measurement (bass falls about
+6 dB/octave below 600 Hz; the EQ lifts 200–500 Hz by up to ~11 dB), a compressor, and a −1 dB
+lookahead limiter so the speakers never get a clipped signal. It feeds all four drivers directly.
+
+```sh
+sudo pacman -S swh-plugins     # the compressor and limiter
+cp system/52-mbp14-speaker-dsp.conf ~/.config/pipewire/pipewire.conf.d/
+systemctl --user restart pipewire pipewire-pulse wireplumber
+```
+
+Keep "MacBook Speakers" at **100%**. Omarchy's volume keys deliberately skip a processing output
+and move the real speakers underneath, so a lower setting just starves the chain (at 30% it was
+31 dB down and sounded quiet and hollow). To turn the processing off, pick "Built-in Audio Analog
+Surround 4.0" as the output.
+
 **After every kernel update** the speakers go silent again (the new kernel has no copy of the
 module and falls back to the in-tree driver, which is harmless). Boot the new kernel, then run
 `bin/cs8409-build` and `sudo bin/cs8409-install` again.
