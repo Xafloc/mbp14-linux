@@ -1,0 +1,32 @@
+#!/bin/bash
+# Install or remove the sleep hook that unloads the wifi driver around suspend and
+# hibernate (system/mbp14-wifi-sleep).
+#
+#   sudo bin/wifi-sleep-install              # install or update
+#   sudo bin/wifi-sleep-install --uninstall  # remove it
+set -euo pipefail
+
+# systemd-sleep only runs hooks from /usr/lib/systemd/system-sleep; it does not
+# read /etc/systemd/system-sleep. An early version installed there by mistake, so
+# that stale copy is removed too.
+HOOK=/usr/lib/systemd/system-sleep/mbp14-wifi-sleep
+OLD_HOOK=/etc/systemd/system-sleep/mbp14-wifi-sleep
+here=$(dirname "$(readlink -f "$0")")
+repo=$(dirname "$here")
+
+if [[ $EUID -ne 0 ]]; then
+  echo "wifi-sleep-install: run with sudo" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --uninstall ]]; then
+  rm -f "$HOOK" "$OLD_HOOK"
+  echo "Wifi sleep hook removed. brcmfmac stays loaded across suspend and hibernate again."
+  exit 0
+fi
+
+rm -f "$OLD_HOOK"
+install -d -m 755 "$(dirname "$HOOK")"
+install -m 755 "$repo/system/mbp14-wifi-sleep" "$HOOK"
+echo "Wifi sleep hook installed at $HOOK."
+echo "It takes effect on the next suspend or hibernate; no restart needed."

@@ -9,13 +9,14 @@ on the MacBookPro14,1.
 |---|---|
 | `quirks/local-overrides.quirks` | libinput quirks for the `applespi` keyboard and touchpad, tuned for palm rejection |
 | `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
+| `bin/wifi-sleep-install` | Installs `system/mbp14-wifi-sleep`, a systemd-sleep hook that unloads `brcmfmac` around suspend and hibernate |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
 | `palmfilter/` | Userspace palm filter (roadmap step 2): recording parser, slot tracker, palm rules |
 | `tools/replay.py` | Scores the palm filter against labeled recordings (`palm`/`finger` in the filename) |
 | `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `bin/palmd` | The live palm filter: grabs the touchpad and re-emits filtered events through a virtual clone |
 | `bin/palmd-install` | Installs palmd as a systemd service (or removes it with `--uninstall`) |
-| `system/` | The palmd systemd unit and udev rule; the WirePlumber rule for the speakers |
+| `system/` | The palmd systemd unit and udev rule; the WirePlumber rule for the speakers; the wifi sleep hook |
 | `bin/cs8409-build`, `bin/cs8409-install` | Build, verify and install the patched cs8409 driver that makes the speakers work |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
@@ -26,6 +27,7 @@ on the MacBookPro14,1.
 ```sh
 sudo install -m644 quirks/local-overrides.quirks /etc/libinput/local-overrides.quirks
 install -m755 bin/fixwifi ~/.local/bin/fixwifi
+sudo bin/wifi-sleep-install
 ```
 
 Log out and back in (or reboot) for the quirks to take effect.
@@ -43,6 +45,31 @@ brcmfmac: brcmf_pcie_probe: failed 14e4:43a3
 
 The chip doesn't respond on PCIe because a warm restart doesn't fully reset it.
 Run `fixwifi`. If that fails, shut down fully and power on again.
+
+### Hibernate hangs and drains the battery (wifi driver)
+
+Hibernate (Omarchy's swapfile setup) works, but `brcmfmac` doesn't survive it. On
+resume the chip's firmware traps and the driver's crash-dump path oopses:
+
+```
+brcmfmac: brcmf_pcie_bus_console_read: CONSOLE: ... AXI timeout
+ieee80211 phy0: brcmf_fw_crashed: Firmware has halted or crashed
+BUG: unable to handle page fault ... RIP: ioread32 ... brcmf_pcie_get_memdump
+```
+
+Hibernate thaws devices twice: after the snapshot (to write the image) and on resume.
+When the crash hit the first thaw, no image was written, the Mac never powered off,
+and it ran flat overnight with the lid closed; the next boot showed the flashing
+folder and `PM: Image not found (code -22)`. `/sys/power/pm_test` stages `devices`
+through `core` all passed, which pointed past the drivers' freeze to the write phase.
+
+Fix: `sudo bin/wifi-sleep-install`. The hook unloads `brcmfmac` before any suspend
+or hibernate and loads it after, so there is no wifi state to thaw. Wifi reconnects a
+few seconds after resume. If it doesn't come back, run `fixwifi`. Verified 2026-11-30
+with a plugged-in hibernate and a lid-close suspend: no firmware crash, wifi back on its own.
+
+The hook must live in `/usr/lib/systemd/system-sleep`: systemd 262's `systemd-sleep`
+doesn't read `/etc/systemd/system-sleep`, so the installer removes any copy left there.
 
 ### Speakers silent (audio device present)
 
