@@ -1,6 +1,6 @@
 # mbp14-linux — Project Hub
 
-last checked 2026-11-28
+last checked 2026-11-30
 
 > The single source of truth for architecture decisions, current state, and session-to-session context. `/govkit-session status` reads this file. Keep it current — a stale hub poisons the next session's context.
 
@@ -8,9 +8,12 @@ last checked 2026-11-28
 
 - **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, a wifi recovery script, touchpad analysis tools.
 - **Health:** `npm run release-gate` GREEN (syntax, quirks, tracker freshness; ShellCheck runs with `--full` and in CI). CI: `.github/workflows/ci.yml`, job `Checks`.
-- **Now:** palm rejection step 2 done: `palmd.service` runs at boot. Next is daily use, then step 3 (trained classifier). See `docs/PRIORITY-ROADMAP.md`.
+- **Now:** wifi survives hibernate and suspend (#13, `system/mbp14-wifi-sleep`). Next: Thunderbolt 3 fails to resume from suspend, giving a 2-minute black screen (#14). Palm rejection step 3 after that. See `docs/PRIORITY-ROADMAP.md`.
 
 ## Key Decisions Log
+
+### DEC-005: Unload brcmfmac around every suspend and hibernate
+**2026-11-30** · `system/mbp14-wifi-sleep`, installed by `bin/wifi-sleep-install` into `/usr/lib/systemd/system-sleep`, runs `modprobe -r brcmfmac_wcc brcmfmac` before sleep and reloads it after. · The BCM4350 firmware crashes on thaw (AXI timeout) and the driver's memdump path oopses; on hibernate's pre-write thaw that hung the machine and drained the battery. With no driver loaded there is nothing to thaw. systemd 262 reads hooks only from `/usr/lib`. · Active; verified with hibernate and lid-close suspend.
 
 ### DEC-003: Run the palm filter as a root service from a root-owned copy
 **2026-11-28** · `bin/palmd-install` copies the code to `/usr/local/lib/mbp14-linux` and runs it from a sandboxed systemd unit. · A root service must not execute files an unprivileged account can edit; reading `/dev/input` and creating a uinput device need root. · Active. Re-run the installer after changing `palmfilter/`.
@@ -25,6 +28,13 @@ last checked 2026-11-28
 **2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Active; unverified against a real failure.
 
 ## Session Handoff
+
+### Session 7 — 2026-11-30 — hibernate hang traced to wifi; sleep hook
+- Sunday's hibernate hang (battery drained, `PM: Image not found`) traced to brcmfmac crashing on thaw; `resume_offset` and all `pm_test` stages were fine.
+- Wrote `system/mbp14-wifi-sleep` + `bin/wifi-sleep-install` + tests (#13). The first install went to `/etc/systemd/system-sleep`, which systemd 262 ignores; the installer now uses `/usr/lib` and removes the stale copy.
+- Verified: a plugged-in hibernate and a lid-close suspend both logged the unload/reload, with no firmware crash, and wifi reconnected.
+- Found: on suspend resume, the Thunderbolt 3 controller doesn't leave D3cold; xhci `07:00.0` blocks the resume for ~2 minutes (black screen) and then disappears until reboot (#14).
+- Next: fix #14. Hibernate on battery is still untested.
 
 ### Session 6 — 2026-11-28 — speakers working
 - Installed and rebooted: patched module loads from `updates/`, Apple path in the kernel log, Surround 4.0 active. Speakers play, no noise.

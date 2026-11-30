@@ -1,16 +1,18 @@
 # mbp14-linux — Priority Roadmap
 
-last checked 2026-11-28
+last checked 2026-11-30
 
 > What to work on next, and why. Start each session by reading this + `gh issue list`. This file captures the WHY and ORDER; GitHub Issues capture the WHAT and STATUS.
 
 ## Current Priority Tiers
 
 - **Tier 1 — now:**
+  - Thunderbolt 3 resume (#14): after a lid-close suspend the TB3 bridges stay in D3cold, so the screen stays black for ~2 minutes and USB-C USB is gone until reboot. Try a sleep hook that removes the TB xhci, then `pcie_port_pm=off`, then `s2idle`.
   - Live with `palmd` in daily use; note any touch it wrongly drops (clicking at the far right edge, deliberate touches starting at the top edge) or palm it lets through (the thumb pad is the known weak spot).
 - **Tier 2 — next:**
   - Palm rejection step 3: trained classifier (logging labeled touches from `palmd`), then upstreaming.
   - Speakers (#11): after every kernel update, boot it and run `bin/cs8409-build` + `sudo bin/cs8409-install` again. Speaker processing is in (`system/52-mbp14-speaker-dsp.conf`); gather feedback from other 14,1 owners, then consider offering it to Omarchy as a speaker tuning (`omarchy-audio-tuning` ships none for Macs).
+  - Hibernate on battery: untested since the wifi sleep hook (#13) went in.
   - Confirm `fixwifi`'s PCIe reset recovers the BCM4350 the next time it fails after a restart.
 - **Tier 3 — later:**
   - Richer sensor data research (step 3, below).
@@ -60,3 +62,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 | 2026-11-28 | 3 | Step 2 done: live daemon installed as a service (#5, #6). |
 | 2026-11-28 | 6 | Speakers working (#11): channel order fixed; rebuild-after-kernel-update noted. |
 | 2026-11-28 | 6 | Speaker processing (filter chain, measured EQ) added; feedback and upstreaming queued. |
+| 2026-11-30 | 7 | Wifi sleep hook (#13) verified; Thunderbolt resume (#14) added to Tier 1. |

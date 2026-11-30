@@ -1,0 +1,48 @@
+#!/bin/bash
+# systemd-sleep hook: unload the BCM4350 wifi driver before suspend or hibernate,
+# and load it again afterwards.
+#
+# brcmfmac can't survive a hibernate cycle on this Mac. On thaw the chip's firmware
+# traps ("AXI timeout"), and the driver's crash-dump path then oopses in
+# brcmf_pcie_get_memdump. Hibernate thaws devices twice: once after the snapshot,
+# to write the image, and again on resume. If the crash lands on the first thaw,
+# the image is never written and the machine can hang powered on until the battery
+# is flat. With the driver unloaded there is nothing left to thaw.
+#
+# Installed as /usr/lib/systemd/system-sleep/mbp14-wifi-sleep by bin/wifi-sleep-install
+# (the only directory systemd-sleep reads hooks from).
+# systemd-sleep runs it with $1 = pre|post and $2 = the sleep operation.
+#
+# It never fails the sleep: a hook that exits non-zero is only logged, and a
+# wedged driver is not a reason to keep the machine awake on battery.
+
+MODULES=(brcmfmac_wcc brcmfmac)
+SYS_MODULE=${MBP14_SYS_MODULE:-/sys/module}
+# Marks that this hook unloaded the driver, so a driver the user removed on purpose
+# (airplane-style) isn't loaded behind their back after resume.
+MARK=${MBP14_RUN_DIR:-/run}/mbp14-wifi-sleep.unloaded
+
+case ${1:-} in
+  pre)
+    rm -f "$MARK"
+    if [[ -d $SYS_MODULE/brcmfmac ]]; then
+      if modprobe -r "${MODULES[@]}"; then
+        touch "$MARK"
+        echo "mbp14-wifi-sleep: unloaded brcmfmac before ${2:-sleep}"
+      else
+        echo "mbp14-wifi-sleep: could not unload brcmfmac before ${2:-sleep}" >&2
+      fi
+    fi
+    ;;
+  post)
+    if [[ -e $MARK ]]; then
+      rm -f "$MARK"
+      if modprobe brcmfmac; then
+        echo "mbp14-wifi-sleep: reloaded brcmfmac after ${2:-sleep}"
+      else
+        echo "mbp14-wifi-sleep: could not reload brcmfmac after ${2:-sleep}; run fixwifi" >&2
+      fi
+    fi
+    ;;
+esac
+exit 0
