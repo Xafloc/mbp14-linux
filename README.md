@@ -8,7 +8,8 @@ on the MacBookPro14,1.
 | Path | What it does |
 |---|---|
 | `quirks/local-overrides.quirks` | libinput quirks for the `applespi` keyboard and touchpad, tuned for palm rejection |
-| `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: reloads `brcmfmac`, then resets the chip on the PCIe bus |
+| `bin/fixwifi` | Recovers the BCM4350 wifi after a bad restart: removes the chip and rescans the PCIe bus |
+| `bin/wifi-boot-install` | Installs `system/mbp14-wifi-boot` and its service, which does the same automatically at boot when the chip fails to probe |
 | `bin/wifi-sleep-install` | Installs `system/mbp14-wifi-sleep`, a systemd-sleep hook that unloads `brcmfmac` around suspend and hibernate |
 | `tools/touch-stats.py` | Per-touch size/position summary of a `libinput record` file |
 | `palmfilter/` | Userspace palm filter (roadmap step 2): recording parser, slot tracker, palm rules |
@@ -16,7 +17,7 @@ on the MacBookPro14,1.
 | `tests/` | Unit and regression tests for the palm filter (`npm test`) |
 | `bin/palmd` | The live palm filter: grabs the touchpad and re-emits filtered events through a virtual clone |
 | `bin/palmd-install` | Installs palmd as a systemd service (or removes it with `--uninstall`) |
-| `system/` | The palmd systemd unit and udev rule; the WirePlumber rule for the speakers; the wifi sleep hook |
+| `system/` | The palmd systemd unit and udev rule; the WirePlumber rule for the speakers; the wifi sleep hook and boot recovery |
 | `bin/cs8409-build`, `bin/cs8409-install` | Build, verify and install the patched cs8409 driver that makes the speakers work |
 | `recordings/` | Raw touchpad recordings (palms only, fingers only) used for tuning |
 | `docs/PRIORITY-ROADMAP.md` | Planned work: a userspace palm filter, then a trained classifier |
@@ -28,6 +29,7 @@ on the MacBookPro14,1.
 sudo install -m644 quirks/local-overrides.quirks /etc/libinput/local-overrides.quirks
 install -m755 bin/fixwifi ~/.local/bin/fixwifi
 sudo bin/wifi-sleep-install
+sudo bin/wifi-boot-install
 ```
 
 Log out and back in (or reboot) for the quirks to take effect.
@@ -43,8 +45,16 @@ brcmfmac: brcmf_chip_recognition: MMIO read failed: 0xffffffff
 brcmfmac: brcmf_pcie_probe: failed 14e4:43a3
 ```
 
-The chip doesn't respond on PCIe because a warm restart doesn't fully reset it.
-Run `fixwifi`. If that fails, shut down fully and power on again.
+The chip doesn't respond on PCIe because a warm restart doesn't fully reset it. It
+happened on 3 of 12 boots between 2026-11-30 and 2026-12-14. Reloading `brcmfmac` and
+a PCIe function reset don't bring it back; removing the device and rescanning the PCIe
+bus does (verified 2026-12-14).
+
+`sudo bin/wifi-boot-install` does that automatically: `mbp14-wifi-boot.service` waits for
+`brcmfmac` to bind the chip at boot and, if the probe failed, removes and rescans it (two
+tries). Working wifi, or a driver that never loads, is left alone. It doesn't hold up boot.
+Check it with `journalctl -b -u mbp14-wifi-boot`. By hand, run `fixwifi`. If neither
+works, shut down fully and power on again.
 
 ### Hibernate hangs and drains the battery (wifi driver)
 

@@ -8,12 +8,12 @@ last checked 2026-12-14
 
 - **Tier 1 — now:**
   - Thunderbolt 3 resume (#14): after a lid-close suspend the TB3 bridges stay in D3cold, so the screen stays black for ~2 minutes and USB-C USB is gone until reboot. Try a sleep hook that removes the TB xhci, then `pcie_port_pm=off`, then `s2idle`.
-  - palmd boot race: on 2026-11-30 it started before the touchpad existed, hit the start limit and stayed off for four days. Fixed on `dev` (`palmd --wait 30` waits for the touchpad); the owner re-runs `sudo bin/palmd-install`, then watch the next few boots.
+  - palmd boot race: on 2026-11-30 it started before the touchpad existed, hit the start limit and stayed off for four days. Fixed in v0.6.0 (`palmd --wait 30`); good on the 2026-12-14 10:24 boot, keep watching a few more.
 - **Tier 2 — next:**
   - Palm rejection step 3: upstreaming the quirks to libinput. The trained classifier is optional: the verbose-logging trial (2026-11-28 to 2026-12-14) found no problems and the owner finds palmd works well.
   - Speakers (#11): after every kernel update, boot it and run `bin/cs8409-build` + `sudo bin/cs8409-install` again. Speaker processing is in (`system/52-mbp14-speaker-dsp.conf`); gather feedback from other 14,1 owners, then consider offering it to Omarchy as a speaker tuning (`omarchy-audio-tuning` ships none for Macs).
   - Hibernate on battery: untested since the wifi sleep hook (#13) went in.
-  - Confirm `fixwifi`'s PCIe reset recovers the BCM4350 the next time it fails after a restart.
+  - Wifi boot wedge: `mbp14-wifi-boot.service` (on `dev`) removes and rescans the BCM4350 when it fails to probe at boot. The owner runs `sudo bin/wifi-boot-install`; confirm on the next failing boot (`journalctl -b -u mbp14-wifi-boot`).
 - **Tier 3 — later:**
   - Richer sensor data research (step 3, below).
 
@@ -64,3 +64,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 | 2026-11-28 | 6 | Speaker processing (filter chain, measured EQ) added; feedback and upstreaming queued. |
 | 2026-11-30 | 7 | Wifi sleep hook (#13) verified; Thunderbolt resume (#14) added to Tier 1. |
 | 2026-12-14 | 8 | Verbose palmd trial ended; boot-race fix added to Tier 1; classifier made optional. |
+| 2026-12-14 | 9 | Wifi boot wedge: remove+rescan confirmed as the fix; boot-time recovery service added. |

@@ -6,11 +6,14 @@ last checked 2026-12-14
 
 ## Current Status
 
-- **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, a wifi recovery script, touchpad analysis tools.
+- **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, wifi recovery (sleep hook, boot service, `fixwifi`), touchpad analysis tools.
 - **Health:** `npm run release-gate` GREEN (syntax, quirks, tracker freshness; ShellCheck runs with `--full` and in CI). CI: `.github/workflows/ci.yml`, job `Checks`.
 - **Now:** wifi survives hibernate and suspend (#13, `system/mbp14-wifi-sleep`). Next: Thunderbolt 3 fails to resume from suspend, giving a 2-minute black screen (#14). Palm rejection step 3 after that. See `docs/PRIORITY-ROADMAP.md`.
 
 ## Key Decisions Log
+
+### DEC-006: Recover a wedged wifi chip at boot by PCI remove + rescan
+**2026-12-14** · `mbp14-wifi-boot.service` (installed by `bin/wifi-boot-install`) waits for brcmfmac to bind the BCM4350 and, if the probe failed, unloads the driver, removes the device, rescans the PCIe bus and reloads (two tries). `Type=exec` so boot doesn't wait on it. `fixwifi` now skips the PCIe reset and goes straight to remove + rescan when no driver is bound. · On the 2026-12-14 10:24 boot, reload and PCIe reset both failed and remove + rescan worked; the wedge hit 3 of 12 boots. · Active; supersedes DEC-002.
 
 ### DEC-005: Unload brcmfmac around every suspend and hibernate
 **2026-11-30** · `system/mbp14-wifi-sleep`, installed by `bin/wifi-sleep-install` into `/usr/lib/systemd/system-sleep`, runs `modprobe -r brcmfmac_wcc brcmfmac` before sleep and reloads it after. · The BCM4350 firmware crashes on thaw (AXI timeout) and the driver's memdump path oopses; on hibernate's pre-write thaw that hung the machine and drained the battery. With no driver loaded there is nothing to thaw. systemd 262 reads hooks only from `/usr/lib`. · Active; verified with hibernate and lid-close suspend.
@@ -25,9 +28,15 @@ last checked 2026-12-14
 **2026-11-28** · Scaffolded every govkit guardrail; new work lands on `dev`, `main` changes only by PR. · The owner wants the full guardrail set here. · Active. A minimal `package.json` carries govkit's scripts; the release gate and CI run shell/python/node syntax checks and ShellCheck; changes to `bin/` or `quirks/` must update `README.md` (doc-sync gate).
 
 ### DEC-002: fixwifi escalates to a PCIe reset
-**2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Active; unverified against a real failure.
+**2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Superseded by DEC-006: the PCIe reset didn't help on 2026-12-14.
 
 ## Session Handoff
+
+### Session 9 — 2026-12-14 — wifi boot wedge
+- After a reboot palmd came up fine (filtering event5 1 s after start), but wifi was missing again: `MMIO read failed: 0xffffffff`, probe failed. Journals show this on 3 of the last 12 boots.
+- `fixwifi` showed which step works: driver reload failed, PCIe function reset failed, PCI remove + bus rescan brought the chip back.
+- Added `system/mbp14-wifi-boot` + `mbp14-wifi-boot.service` + `bin/wifi-boot-install` to do that automatically at boot; `fixwifi` drops the reset step. 5 new tests (53 total).
+- Next: owner runs `sudo bin/wifi-boot-install` and `install -m755 bin/fixwifi ~/.local/bin/fixwifi`; on the next failing boot, check `journalctl -b -u mbp14-wifi-boot`.
 
 ### Session 8 — 2026-12-14 — palmd trial review, boot race
 - Reviewed the verbose trial (`journalctl -u palmd`): about 5,900 verdicts over 5 days of use, no crashes or errors; no misbehaviour notes were kept. Owner says palm rejection works well. Drop-in removed; palmd runs without `-v`.
