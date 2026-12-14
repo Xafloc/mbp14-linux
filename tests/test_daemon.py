@@ -169,5 +169,62 @@ class Daemon(unittest.TestCase):
         self.assertIsNone(Device.grabbed)
 
 
+class FindTouchpad(unittest.TestCase):
+    """At boot palmd can start before applespi creates the touchpad (2026-11-30)."""
+
+    def fake(self, appears_after):
+        calls = []
+
+        class Dev:
+            def __init__(self, path):
+                self.path = path
+                self.name, self.phys = ("Apple SPI Touchpad", path.split(":")[1])
+
+            def close(self):
+                pass
+
+        def list_devices():
+            calls.append(1)
+            if len(calls) <= appears_after:
+                return []
+            return ["clone:palmfilter", "real:applespi/input1"]
+
+        return types.SimpleNamespace(list_devices=list_devices, InputDevice=Dev), calls
+
+    def test_waits_for_a_touchpad_that_appears_late(self):
+        evdev, calls = self.fake(appears_after=3)
+        with mock.patch.object(daemon.time, "sleep"):
+            dev = daemon.find_touchpad(evdev, wait=30)
+        self.assertEqual(dev.phys, "applespi/input1", "picked the clone, not the real touchpad")
+        self.assertEqual(len(calls), 4)
+
+    def test_gives_up_when_the_wait_runs_out(self):
+        evdev, calls = self.fake(appears_after=10**6)
+        clock = iter(range(0, 1000))
+        with mock.patch.object(daemon.time, "sleep"), \
+                mock.patch.object(daemon.time, "monotonic", side_effect=lambda: next(clock)):
+            with self.assertRaises(SystemExit) as e:
+                daemon.find_touchpad(evdev, wait=5)
+        self.assertIn("after waiting 5s", str(e.exception))
+        self.assertLess(len(calls), 10)
+
+    def test_without_wait_fails_at_once(self):
+        evdev, calls = self.fake(appears_after=1)
+        with mock.patch.object(daemon.time, "sleep") as sleep, self.assertRaises(SystemExit):
+            daemon.find_touchpad(evdev)
+        self.assertEqual(len(calls), 1)
+        sleep.assert_not_called()
+
+
+class ServiceFiles(unittest.TestCase):
+    def read(self, name):
+        with open(os.path.join(ROOT, "system", name)) as f:
+            return f.read()
+
+    def test_service_waits_for_the_touchpad(self):
+        execs = [l for l in self.read("palmd.service").splitlines() if l.startswith("ExecStart=")]
+        self.assertEqual(len(execs), 1)
+        self.assertIn(" --wait ", execs[0])
+
 if __name__ == "__main__":
     unittest.main()

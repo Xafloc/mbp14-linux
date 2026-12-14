@@ -1,6 +1,6 @@
 # mbp14-linux — Priority Roadmap
 
-last checked 2026-11-30
+last checked 2026-12-14
 
 > What to work on next, and why. Start each session by reading this + `gh issue list`. This file captures the WHY and ORDER; GitHub Issues capture the WHAT and STATUS.
 
@@ -8,9 +8,9 @@ last checked 2026-11-30
 
 - **Tier 1 — now:**
   - Thunderbolt 3 resume (#14): after a lid-close suspend the TB3 bridges stay in D3cold, so the screen stays black for ~2 minutes and USB-C USB is gone until reboot. Try a sleep hook that removes the TB xhci, then `pcie_port_pm=off`, then `s2idle`.
-  - Live with `palmd` in daily use; note any touch it wrongly drops (clicking at the far right edge, deliberate touches starting at the top edge) or palm it lets through (the thumb pad is the known weak spot).
+  - palmd boot race: on 2026-11-30 it started before the touchpad existed, hit the start limit and stayed off for four days. Fixed on `dev` (`palmd --wait 30` waits for the touchpad); the owner re-runs `sudo bin/palmd-install`, then watch the next few boots.
 - **Tier 2 — next:**
-  - Palm rejection step 3: trained classifier (logging labeled touches from `palmd`), then upstreaming.
+  - Palm rejection step 3: upstreaming the quirks to libinput. The trained classifier is optional: the verbose-logging trial (2026-11-28 to 2026-12-14) found no problems and the owner finds palmd works well.
   - Speakers (#11): after every kernel update, boot it and run `bin/cs8409-build` + `sudo bin/cs8409-install` again. Speaker processing is in (`system/52-mbp14-speaker-dsp.conf`); gather feedback from other 14,1 owners, then consider offering it to Omarchy as a speaker tuning (`omarchy-audio-tuning` ships none for Macs).
   - Hibernate on battery: untested since the wifi sleep hook (#13) went in.
   - Confirm `fixwifi`'s PCIe reset recovers the BCM4350 the next time it fails after a restart.
@@ -63,3 +63,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 | 2026-11-28 | 6 | Speakers working (#11): channel order fixed; rebuild-after-kernel-update noted. |
 | 2026-11-28 | 6 | Speaker processing (filter chain, measured EQ) added; feedback and upstreaming queued. |
 | 2026-11-30 | 7 | Wifi sleep hook (#13) verified; Thunderbolt resume (#14) added to Tier 1. |
+| 2026-12-14 | 8 | Verbose palmd trial ended; boot-race fix added to Tier 1; classifier made optional. |

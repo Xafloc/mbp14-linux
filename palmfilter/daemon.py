@@ -30,13 +30,23 @@ def log(*args):
     print(time.strftime("%H:%M:%S"), *args, file=sys.stderr, flush=True)
 
 
-def find_touchpad(evdev, name=TOUCHPAD_NAME):
-    for path in evdev.list_devices():
-        dev = evdev.InputDevice(path)
-        if dev.name == name and dev.phys != "palmfilter":
-            return dev
-        dev.close()
-    raise SystemExit(f"palmd: no input device named {name!r}")
+def find_touchpad(evdev, name=TOUCHPAD_NAME, wait=0.0, poll=0.5):
+    """Open the real touchpad, never palmd's own clone.
+
+    At boot the service can start before applespi has created the device, so keep
+    looking for up to `wait` seconds before giving up.
+    """
+    deadline = time.monotonic() + wait
+    while True:
+        for path in evdev.list_devices():
+            dev = evdev.InputDevice(path)
+            if dev.name == name and dev.phys != "palmfilter":
+                return dev
+            dev.close()
+        if time.monotonic() >= deadline:
+            raise SystemExit(f"palmd: no input device named {name!r}"
+                             + (f" after waiting {wait:g}s" if wait else ""))
+        time.sleep(poll)
 
 
 def geometry_of(dev, evdev):
@@ -124,6 +134,7 @@ def main(argv=None):
     ap.add_argument("--duration", type=float, default=0, help="stop after this many seconds (0 = run until stopped)")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every touch's verdict")
     ap.add_argument("--device", default=TOUCHPAD_NAME, help="input device name")
+    ap.add_argument("--wait", type=float, default=0, help="wait up to this many seconds for the touchpad to appear")
     ap.add_argument("--mute-file", help="stay silent while this file exists (Omarchy's touchpad toggle state file)")
     args = ap.parse_args(argv)
 
@@ -134,7 +145,7 @@ def main(argv=None):
     if os.geteuid() != 0:
         raise SystemExit("palmd: needs root to read the touchpad and create a uinput device")
 
-    dev = find_touchpad(evdev, args.device)
+    dev = find_touchpad(evdev, args.device, wait=args.wait)
     rw = Rewriter(geometry_of(dev, evdev), Config())
     verdicts = Verdicts(args.verbose or args.dry_run)
     ui = None
