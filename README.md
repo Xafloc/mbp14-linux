@@ -189,8 +189,10 @@ run files your account can edit), so re-run it after changing `palmfilter/`. It 
 - `/etc/udev/rules.d/90-palmfilter.rules`: tags the clone as a built-in touchpad. Without it the
   clone has no integration property, and libinput won't pair it with the keyboard for
   disable-while-typing.
-- `/etc/systemd/system/palmd.service`: restarts palmd if it fails, gives up after 5 failures a
-  minute, and runs it with most of the system locked away (no network, read-only home and system).
+- `/etc/systemd/system/palmd.service`: runs palmd with `--wait 30`, so at boot it waits up to 30 s
+  for the touchpad instead of failing if the driver hasn't created it yet. It restarts palmd if it
+  fails, gives up after 5 failures a minute, and runs it with most of the system locked away (no
+  network, read-only home and system).
 
 Omarchy's touchpad toggle keeps working. It switches off the first touchpad Hyprland lists, which is
 the real one (silent while palmd holds it), and writes a state file; palmd watches that file

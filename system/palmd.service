@@ -2,6 +2,9 @@
 Description=Userspace palm filter for the MacBookPro14,1 touchpad
 Documentation=https://github.com/Xafloc/mbp14-linux
 After=systemd-udevd.service
+# applespi can create the touchpad after this unit starts at boot (it did on
+# 2026-11-30, and palmd stayed off for days), so palmd waits for it (--wait)
+# instead of failing at once. A restart after the touchpad vanishes waits too.
 # Give up after 5 failures in a minute, so a broken install can't spin forever.
 # The real touchpad keeps working while palmd isn't running.
 StartLimitIntervalSec=60
@@ -10,7 +13,7 @@ StartLimitBurst=5
 [Service]
 Type=simple
 # @MUTE_FILE@ is filled in by bin/palmd-install: Omarchy's touchpad toggle state file.
-ExecStart=/usr/local/lib/mbp14-linux/bin/palmd --mute-file @MUTE_FILE@
+ExecStart=/usr/local/lib/mbp14-linux/bin/palmd --wait 30 --mute-file @MUTE_FILE@
 Restart=on-failure
 RestartSec=2
 

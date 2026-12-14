@@ -1,6 +1,6 @@
 # mbp14-linux — Project Hub
 
-last checked 2026-11-30
+last checked 2026-12-14
 
 > The single source of truth for architecture decisions, current state, and session-to-session context. `/govkit-session status` reads this file. Keep it current — a stale hub poisons the next session's context.
 
@@ -28,6 +28,12 @@ last checked 2026-11-30
 **2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Active; unverified against a real failure.
 
 ## Session Handoff
+
+### Session 8 — 2026-12-14 — palmd trial review, boot race
+- Reviewed the verbose trial (`journalctl -u palmd`): about 5,900 verdicts over 5 days of use, no crashes or errors; no misbehaviour notes were kept. Owner says palm rejection works well. Drop-in removed; palmd runs without `-v`.
+- Found: on the 2026-11-30 16:18 boot palmd started before applespi created the touchpad, failed 5 times in about 10 s, hit the start limit and stayed off until the 2026-12-04 reboot.
+- Fix: `palmd --wait 30` keeps looking for the touchpad for 30 s before failing; the service passes it. A udev `SYSTEMD_WANTS` trigger was tried and dropped: it would restart palmd at boot even after `systemctl disable`. 4 new tests (48 total).
+- Next: owner runs `sudo bin/palmd-install`; check `journalctl -u palmd -b` over the next few boots.
 
 ### Session 7 — 2026-11-30 — hibernate hang traced to wifi; sleep hook
 - Sunday's hibernate hang (battery drained, `PM: Image not found`) traced to brcmfmac crashing on thaw; `resume_offset` and all `pm_test` stages were fine.
