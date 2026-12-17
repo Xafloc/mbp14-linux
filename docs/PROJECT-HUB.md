@@ -14,7 +14,7 @@ last checked 2026-12-16
 ## Key Decisions Log
 
 ### DEC-007: Run UPower's low-battery action at 7%, via a drop-in
-**2026-12-16** · `system/70-mbp14-battery.conf`, installed by `bin/battery-policy-install` into `/etc/UPower/UPower.conf.d/`, sets `PercentageCritical=10` and `PercentageAction=7` (stock 5 and 2); `CriticalPowerAction` stays `Auto`. · The replacement battery powered off hard at a 4% gauge reading on its first full discharge, so the 2% action never ran. A drop-in survives `upower` package updates, which own `UPower.conf`. · Active. Revisit once the gauge has recalibrated and hibernate on battery is tested.
+**2026-12-16** · `system/70-mbp14-battery.conf`, installed by `bin/battery-policy-install` into `/etc/UPower/UPower.conf.d/`, sets `PercentageCritical=10` and `PercentageAction=7` (stock 5 and 2); `CriticalPowerAction` stays `Auto`. · The replacement battery powered off hard at a 4% gauge reading on its first full discharge, so the 2% action never ran. A drop-in survives `upower` package updates, which own `UPower.conf`. · Active; hibernate on battery verified 2026-12-16. Revisit once the gauge has recalibrated.
 
 ### DEC-006: Recover a wedged wifi chip at boot by PCI remove + rescan
 **2026-12-14** · `mbp14-wifi-boot.service` (installed by `bin/wifi-boot-install`) waits for brcmfmac to bind the BCM4350 and, if the probe failed, unloads the driver, removes the device, rescans the PCIe bus and reloads (two tries). `Type=exec` so boot doesn't wait on it. `fixwifi` now skips the PCIe reset and goes straight to remove + rescan when no driver is bound. · On the 2026-12-14 10:24 boot, reload and PCIe reset both failed and remove + rescan worked; the wedge hit 3 of 12 boots. · Active; supersedes DEC-002.
@@ -41,7 +41,8 @@ last checked 2026-12-16
 - Calibration discharge (from another session; log in `~/battery-test/discharge.csv`, 30 s samples): idle, lid open, ~0.4 A, 06:35 to 18:41 (12.1 h), delivered 4824 mAh / 55.4 Wh. Died hard at a gauge reading of 4% (242 mAh, 9.47 V). The previous boot's journal stops at 18:40:48 with no critical action: UPower's `PercentageAction=2.0` was never reached.
 - After the reboot the gauge learned `charge_full` = 4862000 (93.5% of the label), cycle count 2. Verdict: the label is overstated, but capacity is a little above the original A1713 (~4780 mAh).
 - Added `system/70-mbp14-battery.conf` + `bin/battery-policy-install` (DEC-007) and a README section. 6 new tests (59 total).
-- Next: owner runs `sudo bin/battery-policy-install`. Re-read `/sys/class/power_supply/BAT0/charge_full` once back at 100%. Test `systemctl hibernate` on battery. On the next deep discharge, check whether the 4% shutoff is gone.
+- Owner installed it (and `bin/wifi-boot-install`). Hibernate verified twice: 20:59 plugged in, and 21:01 on battery (UPower history shows discharging from 21:01:34; resumed 21:02:38 into the same session; wifi hook unloaded and reloaded `brcmfmac`, no errors). Battery hibernate, open since session 7, is done.
+- Next: re-read `/sys/class/power_supply/BAT0/charge_full` once back at 100%. On the next deep discharge, check whether the 4% shutoff is gone. PR #17 still waits on a real wedged boot for the wifi recovery.
 
 ### Session 9 — 2026-12-14 — wifi boot wedge
 - After a reboot palmd came up fine (filtering event5 1 s after start), but wifi was missing again: `MMIO read failed: 0xffffffff`, probe failed. Journals show this on 3 of the last 12 boots.

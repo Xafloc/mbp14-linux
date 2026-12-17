@@ -107,9 +107,9 @@ because it reads its config only at start. As the battery runs down,
 `upower -i /org/freedesktop/UPower/devices/battery_BAT0` shows `warning-level` change to
 `critical` at 10% and `action` at 7%.
 
-`CriticalPowerAction` stays at UPower.conf's `Auto` (hybrid sleep or hibernate). **Hibernating
-on battery hasn't been tested yet**, only plugged in. Test it once with `systemctl hibernate`
-on battery before relying on it. The early shutoff may also go away once the gauge has
+`CriticalPowerAction` stays at UPower.conf's `Auto` (hybrid sleep or hibernate). Hibernating
+on battery was verified on 2026-12-16 (charger unplugged, about 13%): the image was written,
+the machine powered off, resumed into the same session, and wifi came back. The early shutoff may also go away once the gauge has
 recalibrated; check on the next deep discharge.
 
 ### Speakers silent (audio device present)

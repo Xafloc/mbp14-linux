@@ -7,7 +7,7 @@ last checked 2026-12-16
 ## Current Priority Tiers
 
 - **Tier 1 — now:**
-  - Replacement battery (installed 2026-12-15): owner runs `sudo bin/battery-policy-install` (UPower acts at 7%, DEC-007). Then test hibernate on battery: never done, and it is what UPower's critical action now relies on. Re-read `charge_full` at 100% (4862000 after the first cycle).
+  - Replacement battery (installed 2026-12-15): UPower drop-in installed (acts at 7%, DEC-007); hibernate on battery verified 2026-12-16. Left: re-read `charge_full` at 100% (4862000 after the first cycle).
   - Thunderbolt 3 resume (#14): after a lid-close suspend the TB3 bridges stay in D3cold, so the screen stays black for ~2 minutes and USB-C USB is gone until reboot. Try a sleep hook that removes the TB xhci, then `pcie_port_pm=off`, then `s2idle`.
   - palmd boot race: on 2026-11-30 it started before the touchpad existed, hit the start limit and stayed off for four days. Fixed in v0.6.0 (`palmd --wait 30`); good on the 2026-12-14 10:24 boot, keep watching a few more.
 - **Tier 2 — next:**
@@ -67,3 +67,4 @@ through a `uinput` clone, so the compositor only sees the clone.
 | 2026-12-14 | 8 | Verbose palmd trial ended; boot-race fix added to Tier 1; classifier made optional. |
 | 2026-12-14 | 9 | Wifi boot wedge: remove+rescan confirmed as the fix; boot-time recovery service added. |
 | 2026-12-16 | 10 | Battery replaced; died at 4% before UPower's 2% action. UPower drop-in at 7%; battery hibernate test moved to Tier 1. |
+| 2026-12-16 | 10 | Battery policy installed; hibernate on battery verified. |
