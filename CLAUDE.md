@@ -1,7 +1,8 @@
 # mbp14-linux
 
 Linux tuning for the user's MacBookPro14,1. Read `docs/PRIORITY-ROADMAP.md` first: it
-tracks progress on palm rejection (step 1 done; steps 2 and 3 planned). Update it, and
+tracks what to work on next (palm rejection steps 1 and 2 done, step 3 optional; battery,
+Thunderbolt resume, speakers, wifi). Update it, and
 the session handoff in `docs/PROJECT-HUB.md`, when work is done.
 
 - The live quirks file is `/etc/libinput/local-overrides.quirks` and should match
@@ -9,6 +10,8 @@ the session handoff in `docs/PROJECT-HUB.md`, when work is done.
 - Reading `/dev/input/event*` needs root (the user isn't in the `input` group), so
   recordings are run by the user with `! sudo ...`.
 - Touchpad is "Apple SPI Touchpad" (`applespi` driver), currently event5.
+- The battery is an aftermarket DSY pack (installed 2026-12-15, ~4860 mAh measured). UPower
+  thresholds come from the drop-in `system/70-mbp14-battery.conf`, not `/etc/UPower/UPower.conf`.
 
 <!-- govkit:start -->
 # mbp14-linux — Engineering Guardrails

@@ -1,0 +1,65 @@
+#!/bin/bash
+# Boot-time recovery for the BCM4350 wifi chip.
+#
+# After a warm restart the chip sometimes doesn't answer on PCIe, and brcmfmac's
+# probe fails:
+#   brcmfmac: brcmf_chip_recognition: MMIO read failed: 0xffffffff
+#   brcmfmac: brcmf_pcie_probe: failed 14e4:43a3
+# It happened on 3 of 12 boots between 2026-11-30 and 2026-12-14. On 2026-12-14,
+# reloading the driver and a PCIe function reset both failed; removing the device
+# and rescanning the PCIe bus brought it back. This does that last step, but only
+# when the probe has failed.
+#
+# Run at boot by mbp14-wifi-boot.service (installed by bin/wifi-boot-install).
+# It never touches wifi that is working, and does nothing if brcmfmac never loads
+# (blacklisted or removed on purpose).
+
+DEV=${MBP14_WIFI_PCI:-0000:02:00.0}
+PCI=${MBP14_PCI_ROOT:-/sys/bus/pci}
+SYS_MODULE=${MBP14_SYS_MODULE:-/sys/module}
+WAIT=${MBP14_WIFI_WAIT:-30}     # seconds to wait for udev to load brcmfmac
+SETTLE=${MBP14_WIFI_SETTLE:-5}  # seconds a loaded driver gets to bind the chip
+TRIES=${MBP14_WIFI_TRIES:-2}
+SYS=$PCI/devices/$DEV
+
+bound() { [[ -e $SYS/driver ]]; }
+loaded() { [[ -d $SYS_MODULE/brcmfmac ]]; }
+
+# Wait for the driver to bind the chip, or to load and fail to.
+loaded_for=0
+for ((i = 0; i < WAIT; i++)); do
+  if bound; then
+    echo "mbp14-wifi-boot: wifi chip is up"
+    exit 0
+  fi
+  if loaded; then
+    ((loaded_for++))
+    ((loaded_for >= SETTLE)) && break
+  fi
+  sleep 1
+done
+
+if ! loaded; then
+  echo "mbp14-wifi-boot: brcmfmac isn't loaded; leaving wifi alone"
+  exit 0
+fi
+
+for ((try = 1; try <= TRIES; try++)); do
+  echo "mbp14-wifi-boot: wifi chip didn't come up; removing it and rescanning the PCIe bus (try $try of $TRIES)"
+  modprobe -r brcmfmac_wcc brcmfmac 2>/dev/null || modprobe -r brcmfmac
+  [[ -e $SYS/remove ]] && echo 1 > "$SYS/remove"
+  sleep 2
+  echo 1 > "$PCI/rescan"
+  sleep 1
+  modprobe brcmfmac
+  for ((i = 0; i < 10; i++)); do
+    if bound; then
+      echo "mbp14-wifi-boot: wifi chip is back"
+      exit 0
+    fi
+    sleep 1
+  done
+done
+
+echo "mbp14-wifi-boot: wifi chip still not responding; shut down fully (not restart), wait 10 seconds, power on" >&2
+exit 1

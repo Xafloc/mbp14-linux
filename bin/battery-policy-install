@@ -1,0 +1,29 @@
+#!/bin/bash
+# Install or remove the UPower battery thresholds (system/70-mbp14-battery.conf).
+#
+#   sudo bin/battery-policy-install              # install or update
+#   sudo bin/battery-policy-install --uninstall  # back to UPower.conf's values
+set -euo pipefail
+
+CONF=/etc/UPower/UPower.conf.d/70-mbp14-battery.conf
+here=$(dirname "$(readlink -f "$0")")
+repo=$(dirname "$here")
+
+if [[ $EUID -ne 0 ]]; then
+  echo "battery-policy-install: run with sudo" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --uninstall ]]; then
+  rm -f "$CONF"
+  systemctl try-restart upower.service
+  echo "Battery policy removed. UPower acts at UPower.conf's thresholds again (stock: 2%)."
+  exit 0
+fi
+
+install -d -m 755 "$(dirname "$CONF")"
+install -m 644 "$repo/system/70-mbp14-battery.conf" "$CONF"
+# UPower reads its config only at start.
+systemctl try-restart upower.service
+echo "Battery policy installed at $CONF."
+echo "UPower now warns at 10% and runs its critical action (CriticalPowerAction) at 7%."

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Install or remove the boot-time wifi recovery (system/mbp14-wifi-boot).
+#
+#   sudo bin/wifi-boot-install              # install or update
+#   sudo bin/wifi-boot-install --uninstall  # remove it
+set -euo pipefail
+
+SCRIPT=/usr/local/sbin/mbp14-wifi-boot
+UNIT=/etc/systemd/system/mbp14-wifi-boot.service
+here=$(dirname "$(readlink -f "$0")")
+repo=$(dirname "$here")
+
+if [[ $EUID -ne 0 ]]; then
+  echo "wifi-boot-install: run with sudo" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --uninstall ]]; then
+  systemctl disable mbp14-wifi-boot.service 2>/dev/null || true
+  rm -f "$UNIT" "$SCRIPT"
+  systemctl daemon-reload
+  echo "Wifi boot recovery removed. Use fixwifi if the chip is missing after a restart."
+  exit 0
+fi
+
+install -d -m 755 "$(dirname "$SCRIPT")"
+install -m 755 "$repo/system/mbp14-wifi-boot" "$SCRIPT"
+install -m 644 "$repo/system/mbp14-wifi-boot.service" "$UNIT"
+systemctl daemon-reload
+systemctl enable mbp14-wifi-boot.service >/dev/null
+echo "Wifi boot recovery installed. It runs on the next boot; no restart needed now."
+echo "Check it after a boot with: journalctl -b -u mbp14-wifi-boot"

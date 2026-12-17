@@ -1,0 +1,22 @@
+[Unit]
+Description=Recover the MacBookPro14,1 wifi chip if it is wedged at boot
+Documentation=https://github.com/Xafloc/mbp14-linux
+After=systemd-udevd.service systemd-modules-load.service
+
+[Service]
+# exec, not oneshot: boot doesn't wait for this. On a bad boot it takes ~10 s,
+# and the desktop can come up meanwhile; NetworkManager picks up wifi when it appears.
+Type=exec
+ExecStart=/usr/local/sbin/mbp14-wifi-boot
+TimeoutStartSec=90
+
+# Needs root to unload/load brcmfmac and to write to /sys/bus/pci, so no
+# ProtectKernelModules or ProtectKernelTunables.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target
