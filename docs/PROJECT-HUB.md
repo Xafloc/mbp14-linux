@@ -1,16 +1,20 @@
 # mbp14-linux — Project Hub
 
-last checked 2026-12-14
+last checked 2026-12-16
 
 > The single source of truth for architecture decisions, current state, and session-to-session context. `/govkit-session status` reads this file. Keep it current — a stale hub poisons the next session's context.
 
 ## Current Status
 
-- **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, wifi recovery (sleep hook, boot service, `fixwifi`), touchpad analysis tools.
+- **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, palm filter daemon, speakers, wifi recovery (sleep hook, boot service, `fixwifi`), UPower battery thresholds.
 - **Health:** `npm run release-gate` GREEN (syntax, quirks, tracker freshness; ShellCheck runs with `--full` and in CI). CI: `.github/workflows/ci.yml`, job `Checks`.
-- **Now:** wifi survives hibernate and suspend (#13, `system/mbp14-wifi-sleep`). Next: Thunderbolt 3 fails to resume from suspend, giving a 2-minute black screen (#14). Palm rejection step 3 after that. See `docs/PRIORITY-ROADMAP.md`.
+- **Now:** battery replaced 2026-12-15 (DSY pack; measured 55.4 Wh, gauge learned 4862 mAh). It died at 4% before UPower's 2% hibernate, so a UPower drop-in now acts at 7% (DEC-007). Next: test hibernate on battery; Thunderbolt 3 resume (#14). See `docs/PRIORITY-ROADMAP.md`.
+- **Hardware:** battery is an aftermarket DSY pack (bq20z451 gauge), installed 2026-12-15, labelled 5200 mAh / 59.28 Wh; `charge_full` 4862000 after the first calibration cycle.
 
 ## Key Decisions Log
+
+### DEC-007: Run UPower's low-battery action at 7%, via a drop-in
+**2026-12-16** · `system/70-mbp14-battery.conf`, installed by `bin/battery-policy-install` into `/etc/UPower/UPower.conf.d/`, sets `PercentageCritical=10` and `PercentageAction=7` (stock 5 and 2); `CriticalPowerAction` stays `Auto`. · The replacement battery powered off hard at a 4% gauge reading on its first full discharge, so the 2% action never ran. A drop-in survives `upower` package updates, which own `UPower.conf`. · Active. Revisit once the gauge has recalibrated and hibernate on battery is tested.
 
 ### DEC-006: Recover a wedged wifi chip at boot by PCI remove + rescan
 **2026-12-14** · `mbp14-wifi-boot.service` (installed by `bin/wifi-boot-install`) waits for brcmfmac to bind the BCM4350 and, if the probe failed, unloads the driver, removes the device, rescans the PCIe bus and reloads (two tries). `Type=exec` so boot doesn't wait on it. `fixwifi` now skips the PCIe reset and goes straight to remove + rescan when no driver is bound. · On the 2026-12-14 10:24 boot, reload and PCIe reset both failed and remove + rescan worked; the wedge hit 3 of 12 boots. · Active; supersedes DEC-002.
@@ -31,6 +35,13 @@ last checked 2026-12-14
 **2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Superseded by DEC-006: the PCIe reset didn't help on 2026-12-14.
 
 ## Session Handoff
+
+### Session 10 — 2026-12-16 — replacement battery
+- Battery replaced 2026-12-15 with a DSY pack (bq20z451, labelled 5200 mAh / 59.28 Wh). On day one the gauge reported `charge_full` = design and cycle 1, which are defaults, not a measurement.
+- Calibration discharge (from another session; log in `~/battery-test/discharge.csv`, 30 s samples): idle, lid open, ~0.4 A, 06:35 to 18:41 (12.1 h), delivered 4824 mAh / 55.4 Wh. Died hard at a gauge reading of 4% (242 mAh, 9.47 V). The previous boot's journal stops at 18:40:48 with no critical action: UPower's `PercentageAction=2.0` was never reached.
+- After the reboot the gauge learned `charge_full` = 4862000 (93.5% of the label), cycle count 2. Verdict: the label is overstated, but capacity is a little above the original A1713 (~4780 mAh).
+- Added `system/70-mbp14-battery.conf` + `bin/battery-policy-install` (DEC-007) and a README section. 6 new tests (59 total).
+- Next: owner runs `sudo bin/battery-policy-install`. Re-read `/sys/class/power_supply/BAT0/charge_full` once back at 100%. Test `systemctl hibernate` on battery. On the next deep discharge, check whether the 4% shutoff is gone.
 
 ### Session 9 — 2026-12-14 — wifi boot wedge
 - After a reboot palmd came up fine (filtering event5 1 s after start), but wifi was missing again: `MMIO read failed: 0xffffffff`, probe failed. Journals show this on 3 of the last 12 boots.
