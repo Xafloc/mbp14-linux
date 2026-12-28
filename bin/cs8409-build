@@ -20,6 +20,8 @@ set -euo pipefail
 
 DRIVER_REPO=https://github.com/davidjo/snd_hda_macbookpro.git
 DRIVER_COMMIT=1931615d723899f64b352e9e7ed2368c21c49728  # reviewed 2026-11-28
+# Reviewed fixes upstream has not merged yet (sources noted in the file).
+PATCH=$(dirname "$(readlink -f "$0")")/../patches/cs8409-jack-list.patch
 
 UNAME=${1:-$(uname -r)}
 VERSION=${UNAME%%-*}           # 7.2.15
@@ -57,6 +59,7 @@ echo "kernel source: linux-$VERSION.tar.xz (checksum OK)"
 W=$CACHE/work
 rm -rf "$W" && mkdir -p "$W/build"
 cp -a "$CACHE/driver/." "$W/"
+patch -s -d "$W" -p1 < "$PATCH" || die "$(basename "$PATCH") does not apply; does DRIVER_COMMIT already include it?"
 tar --strip-components=2 -xf "$tarball" --directory="$W/build" "linux-$VERSION/sound/hda"
 H=$W/build/hda
 for m in "" common codecs codecs/cirrus; do mv "$H/$m/Makefile" "$H/$m/Makefile.orig"; done
