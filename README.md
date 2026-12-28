@@ -1,6 +1,6 @@
 # Linux on the MacBook Pro 14,1 (13", 2017, no Touch Bar)
 
-Fixes and tuning for running Linux (tested on Omarchy / Arch, kernel 7.2, libinput 1.32)
+Fixes and tuning for running Linux (tested on Omarchy / Arch, kernels 7.2 and 7.3, libinput 1.32)
 on the MacBookPro14,1.
 
 ## What's here
@@ -126,8 +126,10 @@ sudo bin/cs8409-install       # copies it to /lib/modules/$(uname -r)/updates, t
 sudo bin/cs8409-install --uninstall
 ```
 
-`cs8409-build` pins the driver to a reviewed commit, checks the kernel.org source checksum, and
-then compares every struct the module shares with the running kernel (538, and the field layout of
+`cs8409-build` pins the driver to a reviewed commit, applies `patches/cs8409-jack-list.patch`
+(kernel 7.3.6 changed the sound jack table and upstream's fix,
+[#238](https://github.com/davidjo/snd_hda_macbookpro/pull/238), isn't merged yet), checks the kernel.org source checksum, and
+then compares every struct the module shares with the running kernel (over 500, and the field layout of
 the 84 sound ones) against the kernel's BTF. The module is built from kernel.org source but runs on
 Omarchy's kernel; if a distro patch changed a sound struct, the module would crash the kernel on
 first use (the driver's issues #193, #205). Any difference fails the build. Tested: a build with one
@@ -140,8 +142,10 @@ this exact machine on Omarchy:
   2-channel playback comes out as **full-scale noise at any volume**; 4-channel is clean. The rule
   forces the Surround 4.0 profile, upmixes stereo into it, and uses PipeWire's own volume (the
   codec has no hardware volume). Install it before the driver.
-  It also declares the real channel order, `[ FL FR RR RL ]`: the driver advertises FL FR RL RR,
-  but measured one slot at a time the speakers sit left, right, right, left. Without this, stereo
+  It also declares the channel order, `[ FL FR RL RR ]`: measured one slot at a time on kernel
+  7.3.11, the speakers sit left, right, left, right. On 7.2.15 they measured left, right, right,
+  left, so check again after a kernel or driver change, and keep the slot links in
+  `52-mbp14-speaker-dsp.conf` in step. With the wrong order, stereo
   left and right both reach both sides and everything sounds centred. Test with a stereo stream
   (`speaker-test -D pipewire -c 2 -t wav -l 1`), not `Front_Left.wav`, which is mono.
   It also never suspends the speaker sink: the driver never powers the amps off, and left

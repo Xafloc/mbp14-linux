@@ -1,6 +1,6 @@
 # mbp14-linux — Project Hub
 
-last checked 2026-12-16
+last checked 2026-12-28
 
 > The single source of truth for architecture decisions, current state, and session-to-session context. `/govkit-session status` reads this file. Keep it current — a stale hub poisons the next session's context.
 
@@ -8,10 +8,13 @@ last checked 2026-12-16
 
 - **Stage:** building. Linux tuning for a MacBookPro14,1 (Omarchy/Hyprland): libinput quirks, palm filter daemon, speakers, wifi recovery (sleep hook, boot service, `fixwifi`), UPower battery thresholds.
 - **Health:** `npm run release-gate` GREEN (syntax, quirks, tracker freshness; ShellCheck runs with `--full` and in CI). CI: `.github/workflows/ci.yml`, job `Checks`.
-- **Now:** battery replaced 2026-12-15 (DSY pack; measured 55.4 Wh, gauge learned 4862 mAh). It died at 4% before UPower's 2% hibernate, so a UPower drop-in now acts at 7% (DEC-007). Next: test hibernate on battery; Thunderbolt 3 resume (#14). See `docs/PRIORITY-ROADMAP.md`.
+- **Now:** battery replaced 2026-12-15 (DSY pack; measured 55.4 Wh, gauge learned 4862 mAh). It died at 4% before UPower's 2% hibernate, so a UPower drop-in now acts at 7% (DEC-007). Hibernate on battery is verified. The rebuilt speaker driver works on 7.3.11 (#18). Next: Thunderbolt 3 resume (#14). See `docs/PRIORITY-ROADMAP.md`.
 - **Hardware:** battery is an aftermarket DSY pack (bq20z451 gauge), installed 2026-12-15, labelled 5200 mAh / 59.28 Wh; `charge_full` 4862000 after the first calibration cycle.
 
 ## Key Decisions Log
+
+### DEC-008: Carry an unmerged upstream fix as a patch file
+**2026-12-28** · `bin/cs8409-build` applies `patches/cs8409-jack-list.patch` (from davidjo/snd_hda_macbookpro PR #238) on top of the pinned driver commit. · Kernel 7.3.6 turned the HDA jack table into a linked list, so the pinned driver no longer compiles, and it is still upstream's newest commit. #238 detects the change from the kernel headers, not the version number. The struct-layout check still runs. · Active; drop the patch once upstream merges a fix and the pin moves.
 
 ### DEC-007: Run UPower's low-battery action at 7%, via a drop-in
 **2026-12-16** · `system/70-mbp14-battery.conf`, installed by `bin/battery-policy-install` into `/etc/UPower/UPower.conf.d/`, sets `PercentageCritical=10` and `PercentageAction=7` (stock 5 and 2); `CriticalPowerAction` stays `Auto`. · The replacement battery powered off hard at a 4% gauge reading on its first full discharge, so the 2% action never ran. A drop-in survives `upower` package updates, which own `UPower.conf`. · Active; hibernate on battery verified 2026-12-16. Revisit once the gauge has recalibrated.
@@ -35,6 +38,13 @@ last checked 2026-12-16
 **2026-11-28** · After a driver reload, `fixwifi` resets the BCM4350 on the PCIe bus, then removes and rescans it, before telling you to power-cycle. · A driver reload alone left the chip wedged (`MMIO read failed: 0xffffffff`) after a warm restart. · Superseded by DEC-006: the PCIe reset didn't help on 2026-12-14.
 
 ## Session Handoff
+
+### Session 11 — 2026-12-28 — kernel 7.3 broke the speaker driver
+- Kernel went 7.2.15 → 7.3.6 (2026-12-14) → 7.3.11 (2026-12-28) and the patched cs8409 driver was never rebuilt, so the in-tree one has been loaded since 2026-12-14 (from the logs; not checked by ear).
+- The pinned driver doesn't compile on 7.3.6+. Added the fix as a patch (DEC-008); it builds and passes the struct check on 7.3.11. Installed; it loads by itself after a reboot (#18).
+- The laptop was in S3 from 2026-12-17 to 2026-12-28. Wifi came back by itself; Thunderbolt did not (#14: 65 s xhci wait) until the reboot.
+- Stereo came out centred: the slots now measure left, right, left, right (they were left, right, right, left on 7.2.15; cause unknown). Fixed both audio configs; left/right confirmed by ear before and after a reboot.
+- Next: test unloading `thunderbolt` around sleep (#14), and re-read `charge_full` at `Full`.
 
 ### Session 10 — 2026-12-16 — replacement battery
 - Battery replaced 2026-12-15 with a DSY pack (bq20z451, labelled 5200 mAh / 59.28 Wh). On day one the gauge reported `charge_full` = design and cycle 1, which are defaults, not a measurement.
